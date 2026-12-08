@@ -10,6 +10,7 @@
 #include "utils/scenedata.h"
 #include "utils/sceneparser.h"
 #include "camera/camera.h"
+#include "camera/camerapath.h"
 #include "city/city.h"
 #include "roads/roads.h"
 #include "terrain/Terrain.h"
@@ -90,4 +91,11 @@ private:
     float m_weatherTime = 0.f;
     Camera m_camera;
     RenderData m_renderData{};
+
+    // camera path stuff from project 6
+    CameraPath m_cameraPath;
+    bool m_pathPlaying = false;
+    float m_pathDistance = 0.f; // how far along the path the camera is
+    float m_pathSpeed = 150.f; // world units per second beacuse of how big the the city is
+    void updateCameraOnPath(float deltaTime);
 };

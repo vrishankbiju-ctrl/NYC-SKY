@@ -61,6 +61,7 @@ add_executable(${PROJECT_NAME}
     src/utils/shader.cpp
     src/postprocess/postprocessor.cpp
     src/postprocess/bloom.cpp
+    src/postprocess/atmosphere.cpp
     src/postprocess/colorgrading.cpp
     src/postprocess/tonemap.cpp
     src/sky/sky.cpp
@@ -92,10 +93,12 @@ add_executable(${PROJECT_NAME}
     src/utils/shader.h
     src/postprocess/postprocessor.h
     src/postprocess/bloom.h
+    src/postprocess/atmosphere.h
     src/postprocess/colorgrading.h
     src/postprocess/tonemap.h
     src/sky/sky.h
     src/camera/camera.h
+    src/camera/camerapath.h
     src/city/city.h
     src/city/buildingmesh.h
     src/city/citybox.h
@@ -159,6 +162,7 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
         resources/shaders/fullscreen.vert
         resources/shaders/bloom_bright.frag
         resources/shaders/bloom_blur.frag
+        resources/shaders/atmosphere.frag
         resources/shaders/bloom_combine.frag
         resources/shaders/color_grade.frag
         resources/shaders/city.vert

@@ -17,6 +17,8 @@ public:
     void rotate(float angleX, float angleY);
 
     const glm::vec3 &getPos() const { return m_pos; }
+    void setPose(const glm::vec3 &pos, const glm::vec3 &look, const glm::vec3 &up) { m_pos = pos; m_look = look; m_up = up; updateView(); } // camera paths so it is just set where it is and where it faces without touching the field of view
+    const glm::vec3 &getLook() const { return m_look; }
     const glm::mat4 &getViewMatrix() const { return m_view; }
     const glm::mat4 &getProjMatrix() const { return m_proj; }
 
