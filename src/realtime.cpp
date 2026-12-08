@@ -9,6 +9,7 @@
 #include "postprocess/bloom.h"
 #include "postprocess/colorgrading.h"
 #include "postprocess/tonemap.h"
+#include "postprocess/atmosphere.h"
 
 using namespace RealtimeConfig;
 
@@ -84,8 +85,22 @@ void Realtime::initializeGL() {
     m_glReady = true;
     m_postProcessor.init(size().width() * m_devicePixelRatio, size().height() * m_devicePixelRatio);
     addBloomPasses(m_postProcessor);
+    // my fog + depth of field pass (old note: "goes first so bloom glows on top of it")
+    // CHANGED: moved after bloom because bloom_combine.frag adds the glow onto `scene` (the untouched render),
+    // not onto `image`, so anything my pass drew before it got thrown away whenever bloom was on.
+    // It still runs before tonemapping, so the fog and blur happen on the HDR colors and fog dims the glow too.
+    addAtmospherePass(m_postProcessor);
     addTonemapPass(m_postProcessor);
     addColorGradingPass(m_postProcessor);
+    // the city is way bigger than the project 6 scenes so my fog and focus start at city sized values
+    // CHANGED from 0.0003: exp(-0.0002 * 3300) keeps about half the skyline color across the river,
+    // the far buildings around 6000 units fade about 70% into the glow, and the water up close stays clear
+    // CHANGED again to 0.0003 for height fog: this is now the density at water level and it thins going up,
+    // so at the camera's height (~140) it's about 0.0002 again, the street level gets thicker haze and tower tops stay clearer
+    atmosphereSettings.fogDensity = 0.0003f;
+    atmosphereSettings.focusDistance = 3300.f; // about how far the skyline is from where the camera starts
+    atmosphereSettings.focusRange = 1500.f;
+
     m_sky.init();
     m_cityShader.load(":/resources/shaders/city.vert", ":/resources/shaders/city.frag");
     m_city.load(":/resources/city/manhattan.bin");
@@ -150,6 +165,12 @@ void Realtime::paintGL() {
     m_phongShader.unbind();
     if (m_showParticles) m_particleRenderer.render(m_particles, m_camera, m_cityMode ? NEAR_PLANE : 0.1f, m_cityMode ? FAR_PLANE : 1000.f);
     if (m_cityMode && m_showParticles) m_particleRenderer.renderCityWeather(m_particles,m_camera,m_weatherTime,m_terrain.heightTexture());
+    // my fog and depth of field need the same near and far planes the camera is using right now
+    atmosphereSettings.nearPlane = m_cityMode ? NEAR_PLANE : 0.1f;
+    atmosphereSettings.farPlane = m_cityMode ? FAR_PLANE : 1000.f;
+    // NEW: the height fog needs to know where each pixel is in the world, so it gets the camera too
+    atmosphereSettings.inverseViewProjection = glm::inverse(m_camera.getProjMatrix() * m_camera.getViewMatrix());
+    atmosphereSettings.cameraPosition = m_camera.getPos();
     m_postProcessor.present(outputFbo);
     m_benchmark.endFrame(m_enableInstancing);
 }
