@@ -1,3 +1,4 @@
+#version 330 core
 in vec3 world_pos;
 // x: meters left of the centerline, y: meters along the road from its start
 in vec2 road_uv;
