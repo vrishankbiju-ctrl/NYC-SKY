@@ -79,7 +79,7 @@ Realtime::Realtime(QWidget *parent)
     m_keyMap[Qt::Key_A]       = false;
     m_keyMap[Qt::Key_S]       = false;
     m_keyMap[Qt::Key_D]       = false;
-    m_keyMap[Qt::Key_Control] = false;
+    m_keyMap[Qt::Key_Q]       = false;
     m_keyMap[Qt::Key_Space]   = false;
     m_keyMap[Qt::Key_Shift] = false;
 
@@ -447,10 +447,10 @@ void Realtime::timerEvent(QTimerEvent *event) {
     }
 
     // Use deltaTime and m_keyMap here to move around
-    const float speed = (m_cityMode ? MOVE_SPEED : 5.f) * (m_keyMap[Qt::Key_Shift] ? BOOST : 1.f);
+    const float speed = (m_cityMode ? MOVE_SPEED : 5.f) * (m_keyMap[Qt::Key_Q] ? BOOST : 1.f);
     float forward = keyAxis(Qt::Key_W, Qt::Key_S);
     float right = keyAxis(Qt::Key_D, Qt::Key_A);
-    float up = keyAxis(Qt::Key_Space, Qt::Key_Control);
+    float up = keyAxis(Qt::Key_Space, Qt::Key_Shift);
     m_camera.move(forward, right, up, speed * deltaTime);
     if(m_cityMode && m_terrain.ready()){auto p=m_camera.getPos();float minY=m_terrain.ground(p.x,p.z)+5.f;if(p.y<minY)m_camera.move(0,0,1,minY-p.y); }
 
