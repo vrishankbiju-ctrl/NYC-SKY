@@ -118,6 +118,13 @@ struct SceneMaterial {
 
     SceneFileMap textureMap; // Used for texture mapping
     float blend;             // Used for texture mapping
+    glm::vec2 textureScroll{0.f}; // UV repeats per second
+    glm::vec2 textureScroll2{0.f};
+    float textureLayerMix = 0.f;
+    SceneFileMap normalMap;
+    float normalStrength = 1.f;
+    glm::vec2 normalScroll{0.f}, normalScroll2{0.f};
+    float normalLayerMix = 0.f;
 
     SceneColor cEmissive; // Not used
     SceneFileMap bumpMap; // Not used
@@ -136,6 +143,13 @@ struct SceneMaterial {
 
         textureMap.clear();
         blend = 0;
+        textureScroll = glm::vec2(0.f);
+        textureScroll2 = glm::vec2(0.f);
+        textureLayerMix = 0.f;
+        normalMap.clear();
+        normalStrength = 1.f;
+        normalScroll = normalScroll2 = glm::vec2(0.f);
+        normalLayerMix = 0.f;
 
         cEmissive = glm::vec4(0);
         bumpMap.clear();

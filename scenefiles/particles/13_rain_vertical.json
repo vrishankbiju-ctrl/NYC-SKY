@@ -1,0 +1,66 @@
+{
+  "name": "13_rain_vertical",
+  "globalData": {
+    "ambientCoeff": 0.6,
+    "diffuseCoeff": 0.6,
+    "specularCoeff": 0.3
+  },
+  "cameraData": {
+    "position": [
+      0,
+      8,
+      30
+    ],
+    "look": [
+      0,
+      0,
+      -1
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "heightAngle": 55
+  },
+  "groups": [
+    {
+      "lights": [
+        {
+          "type": "directional",
+          "color": [
+            1,
+            1,
+            1
+          ],
+          "direction": [
+            -1,
+            -2,
+            -1
+          ]
+        }
+      ]
+    }
+  ],
+  "particleSystem": {
+    "rain": true,
+    "rainRate": 1800,
+    "rainSpeed": 14,
+    "rainWind": 0,
+    "rainOrigin": [
+      0,
+      0,
+      0
+    ],
+    "rainExtent": [
+      12,
+      15,
+      8
+    ],
+    "rainGroundY": 0,
+    "rainLength": 1.8,
+    "rainWidth": 0.065,
+    "seed": 1230,
+    "capacity": 12000
+  }
+}

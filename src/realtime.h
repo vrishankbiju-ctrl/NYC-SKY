@@ -8,10 +8,17 @@
 #include <glm/glm.hpp>
 #include "utils/shader.h"
 #include "utils/scenedata.h"
+#include "utils/sceneparser.h"
 #include "camera/camera.h"
 #include "city/city.h"
-#include "postprocess/postprocessor.h"
+#include "terrain/Terrain.h"
 #include "sky/sky.h"
+#include "postprocess/postprocessor.h"
+#include "rendering/InstanceRenderer.h"
+#include "rendering/TextureRenderer.h"
+#include "rendering/PhongShader.h"
+#include "rendering/RenderBenchmark.h"
+#include "particles/ParticleRenderer.h"
 
 #include <unordered_map>
 #include <QElapsedTimer>
@@ -24,6 +31,8 @@ class Realtime : public QOpenGLWidget
 public:
     Realtime(QWidget *parent = nullptr);
     void finish();                                      // Called on program exit
+    bool loadTestScene(const std::string& path);
+    void showCity();
     void settingsChanged();
     void saveViewportImage(std::string filePath);
 
@@ -41,12 +50,12 @@ private:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void focusOutEvent(QFocusEvent *event) override;
     void timerEvent(QTimerEvent *event) override;
     float keyAxis(Qt::Key positive, Qt::Key negative);
-    void drawCity();
 
     // Tick Related Variables
-    int m_timer;                                        // Stores timer which attempts to run ~60 times per second
+    int m_timer = 0;                                        // Stores timer which attempts to run ~60 times per second
     QElapsedTimer m_elapsedTimer;                       // Stores timer which keeps track of actual time between frames
 
     // Input Related Variables
@@ -57,11 +66,26 @@ private:
     // Device Correction Variables
     double m_devicePixelRatio;
 
+    //gl handles
+    PhongShader m_phongShader;
+    InstanceRenderer m_instanceRenderer;
+    TextureRenderer m_textureRenderer;
+    RenderBenchmark m_benchmark;
+    ParticleSystem m_particles;
+    ParticleRenderer m_particleRenderer;
+    bool m_showParticles = true, m_texturesDirty = true, m_instancesDirty = true;
+    bool m_enableInstancing = true, m_glReady = false, m_sceneLoaded = false;
     PostProcessor m_postProcessor;
 
-    Sky m_sky;
+    void drawCity();
     City m_city;
+    Terrain m_terrain;
+    float m_snowCover=0.f;
+    bool m_reflectionsEnabled=true;
+    Sky m_sky;
     Shader m_cityShader;
-
+    bool m_cityMode = true;
+    float m_weatherTime = 0.f;
     Camera m_camera;
+    RenderData m_renderData{};
 };
