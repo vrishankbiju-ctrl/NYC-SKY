@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scenedata.h"
+#include "particles/ParticleSystem.h"
 
 #include <vector>
 #include <map>
@@ -25,6 +26,7 @@ public:
     SceneCameraData getCameraData() const;
 
     SceneNode *getRootNode() const;
+    const ParticleConfig& getParticleConfig() const { return m_particleConfig; }
 
 private:
     // The filename should be contained within this parser implementation.
@@ -42,6 +44,7 @@ private:
 
     mutable std::map<std::string, SceneNode *> m_templates;
 
+    ParticleConfig m_particleConfig;
     SceneGlobalData m_globalData;
     SceneCameraData m_cameraData;
 
