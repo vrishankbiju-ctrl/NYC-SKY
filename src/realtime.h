@@ -11,6 +11,7 @@
 #include "camera/camera.h"
 #include "city/city.h"
 #include "postprocess/postprocessor.h"
+#include "sky/sky.h"
 
 #include <unordered_map>
 #include <QElapsedTimer>
@@ -58,6 +59,7 @@ private:
 
     PostProcessor m_postProcessor;
 
+    Sky m_sky;
     City m_city;
     Shader m_cityShader;
 

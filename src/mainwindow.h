@@ -29,6 +29,8 @@ private:
     AspectRatioWidget *aspectRatioWidget;
 
     QCheckBox *outlinesCheck;
+    QDoubleSpinBox *litFractionBox;
+    QDoubleSpinBox *windowBrightnessBox;
     QPushButton *saveImage;
 
     QCheckBox *bloomCheck;

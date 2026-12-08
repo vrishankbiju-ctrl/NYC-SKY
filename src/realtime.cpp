@@ -7,6 +7,7 @@
 #include "settings.h"
 #include "postprocess/bloom.h"
 #include "postprocess/colorgrading.h"
+#include "postprocess/tonemap.h"
 
 static const float NEAR_PLANE = 2.f;
 static const float FAR_PLANE = 40000.f;
@@ -52,6 +53,7 @@ void Realtime::finish() {
     this->makeCurrent();
 
     // Students: anything requiring OpenGL calls when the program exits should be done here
+    m_sky.destroy();
     m_city.destroy();
     m_cityShader.destroy();
     m_postProcessor.destroy();
@@ -86,7 +88,10 @@ void Realtime::initializeGL() {
 
     m_postProcessor.init(size().width() * m_devicePixelRatio, size().height() * m_devicePixelRatio);
     addBloomPasses(m_postProcessor);
+    addTonemapPass(m_postProcessor);
     addColorGradingPass(m_postProcessor);
+
+    m_sky.init();
 
     m_cityShader.load(":/resources/shaders/city.vert", ":/resources/shaders/city.frag");
     m_city.load(":/resources/city/manhattan.bin");
@@ -104,6 +109,7 @@ void Realtime::paintGL() {
     m_postProcessor.beginScene();
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+    m_sky.draw(m_camera);
     drawCity();
 
     m_postProcessor.present(outputFbo);
@@ -113,6 +119,8 @@ void Realtime::drawCity() {
     m_cityShader.use();
     m_cityShader.setMat4("view_matrix", m_camera.getViewMatrix());
     m_cityShader.setMat4("proj_matrix", m_camera.getProjMatrix());
+    m_cityShader.setFloat("lit_fraction", settings.windowLitFraction);
+    m_cityShader.setFloat("window_brightness", settings.windowBrightness);
     m_city.draw(settings.cityExactOutlines);
     m_cityShader.unuse();
 }

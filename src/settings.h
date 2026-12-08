@@ -3,10 +3,12 @@
 
 struct Settings {
     bool cityExactOutlines = true;
+    float windowLitFraction = 0.32f;
+    float windowBrightness = 2.4f;
 
-    bool bloom = false;
-    float bloomThreshold = 0.7f;
-    float bloomIntensity = 1.f;
+    bool bloom = true;
+    float bloomThreshold = 1.f;
+    float bloomIntensity = 0.6f;
     int bloomBlurIterations = 5;
 
     bool colorGrading = false;

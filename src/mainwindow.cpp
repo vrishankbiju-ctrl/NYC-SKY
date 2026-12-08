@@ -36,7 +36,7 @@ static QSpinBox *makeIntBox(int min, int max, int value) {
 QFormLayout *MainWindow::makeBloomControls() {
     bloomCheck = new QCheckBox("Enabled");
     bloomCheck->setChecked(settings.bloom);
-    bloomThresholdBox = makeDoubleBox(0, 1, 0.05, settings.bloomThreshold);
+    bloomThresholdBox = makeDoubleBox(0, 4, 0.05, settings.bloomThreshold);
     bloomIntensityBox = makeDoubleBox(0, 5, 0.1, settings.bloomIntensity);
     bloomIterationsBox = makeIntBox(0, 20, settings.bloomBlurIterations);
 
@@ -79,11 +79,18 @@ void MainWindow::initialize() {
     outlinesCheck = new QCheckBox("Exact building outlines");
     outlinesCheck->setChecked(settings.cityExactOutlines);
 
+    litFractionBox = makeDoubleBox(0, 1, 0.05, settings.windowLitFraction);
+    windowBrightnessBox = makeDoubleBox(0, 8, 0.25, settings.windowBrightness);
+    QFormLayout *windowForm = new QFormLayout();
+    windowForm->addRow("Lit Windows:", litFractionBox);
+    windowForm->addRow("Window Brightness:", windowBrightnessBox);
+
     saveImage = new QPushButton();
     saveImage->setText(QStringLiteral("Save Image"));
 
     vLayout->addWidget(makeHeading("City"));
     vLayout->addWidget(outlinesCheck);
+    vLayout->addLayout(windowForm);
     vLayout->addWidget(saveImage);
 
     vLayout->addWidget(makeHeading("Bloom"));
@@ -108,6 +115,8 @@ void MainWindow::connectUIElements() {
 
 void MainWindow::connectCity() {
     connect(outlinesCheck, &QCheckBox::clicked, this, &MainWindow::onCityChanged);
+    connect(litFractionBox, &QDoubleSpinBox::valueChanged, this, &MainWindow::onCityChanged);
+    connect(windowBrightnessBox, &QDoubleSpinBox::valueChanged, this, &MainWindow::onCityChanged);
 }
 
 void MainWindow::connectSaveImage() {
@@ -136,6 +145,8 @@ void MainWindow::onSaveImage() {
 
 void MainWindow::onCityChanged() {
     settings.cityExactOutlines = outlinesCheck->isChecked();
+    settings.windowLitFraction = litFractionBox->value();
+    settings.windowBrightness = windowBrightnessBox->value();
     realtime->settingsChanged();
 }
 

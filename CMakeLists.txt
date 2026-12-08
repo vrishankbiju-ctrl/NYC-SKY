@@ -37,8 +37,12 @@ add_executable(${PROJECT_NAME}
     src/postprocess/postprocessor.cpp
     src/postprocess/bloom.cpp
     src/postprocess/colorgrading.cpp
+    src/postprocess/tonemap.cpp
+    src/sky/sky.cpp
     src/camera/camera.cpp
     src/city/city.cpp
+    src/city/buildingmesh.cpp
+    src/city/citybox.cpp
     src/city/citydata.cpp
     src/city/triangulate.cpp
     src/shapes/Shape.cpp
@@ -60,8 +64,13 @@ add_executable(${PROJECT_NAME}
     src/postprocess/postprocessor.h
     src/postprocess/bloom.h
     src/postprocess/colorgrading.h
+    src/postprocess/tonemap.h
+    src/sky/sky.h
     src/camera/camera.h
     src/city/city.h
+    src/city/buildingmesh.h
+    src/city/citybox.h
+    src/city/cityconfig.h
     src/city/citydata.h
     src/city/triangulate.h
     src/shapes/Shape.h
@@ -104,6 +113,8 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
         resources/shaders/color_grade.frag
         resources/shaders/city.vert
         resources/shaders/city.frag
+        resources/shaders/sky.frag
+        resources/shaders/tonemap.frag
         resources/city/manhattan.bin
 )
 
