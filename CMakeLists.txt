@@ -50,6 +50,9 @@ add_executable(${PROJECT_NAME}
     src/terrain/Terrain.cpp
     src/terrain/Terrain.h
     src/realtime.cpp
+    src/realtime_scene.cpp
+    src/realtime_input.cpp
+    src/realtime_capture.cpp
     src/mainwindow.cpp
     src/settings.cpp
     src/utils/scenefilereader.cpp
@@ -67,6 +70,9 @@ add_executable(${PROJECT_NAME}
     src/city/citybox.cpp
     src/city/citydata.cpp
     src/city/triangulate.cpp
+    src/roads/roaddata.cpp
+    src/roads/roadmesh.cpp
+    src/roads/roads.cpp
     src/shapes/Shape.cpp
     src/shapes/ShapeManager.cpp
     src/shapes/Cube.cpp
@@ -76,6 +82,7 @@ add_executable(${PROJECT_NAME}
 
     src/mainwindow.h
     src/realtime.h
+    src/realtimeconfig.h
     src/settings.h
     src/utils/scenedata.h
     src/utils/scenefilereader.h
@@ -95,6 +102,10 @@ add_executable(${PROJECT_NAME}
     src/city/cityconfig.h
     src/city/citydata.h
     src/city/triangulate.h
+    src/roads/roadconfig.h
+    src/roads/roaddata.h
+    src/roads/roadmesh.h
+    src/roads/roads.h
     src/shapes/Shape.h
     src/shapes/ShapeManager.h
     src/shapes/Cube.h
@@ -155,6 +166,9 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
         resources/shaders/sky.frag
         resources/shaders/tonemap.frag
         resources/city/manhattan.bin
+        resources/shaders/road.vert
+        resources/shaders/road.frag
+        resources/city/roads.bin
 )
 
 # Geographic water data is optional until the offline bake has run.

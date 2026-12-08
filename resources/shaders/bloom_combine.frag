@@ -3,12 +3,12 @@
 in vec2 uv;
 
 uniform sampler2D image;
-uniform sampler2D scene;
+uniform sampler2D held;
 uniform float intensity;
 
 out vec4 fragColor;
 
 void main() {
     vec3 glow = texture(image, uv).rgb;
-    fragColor = vec4(texture(scene, uv).rgb + glow * intensity, 1.0);
+    fragColor = vec4(texture(held, uv).rgb + glow * intensity, 1.0);
 }

@@ -20,6 +20,7 @@
 - [x] Tonemap pass, bloom retuned for HDR
 - [x] Pass order: passes added before bloom are kept (see note below)
 - [x] GUI: exact outlines, lit windows, window brightness, bloom and grading controls
+- [x] Roads: 11,383 Manhattan street segments baked from NYC Open Data (`tools/bake_roads.py`, `resources/city/roads.bin`), asphalt, lane markings and crosswalks (`src/roads/`, `resources/shaders/road.*`)
 - [ ] Empire State Building model from primitives: tiers, spire, spire lights
 - [ ] Night color grade (after fog and water exist)
 - [ ] README and final feature write-up
