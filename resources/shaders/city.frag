@@ -12,15 +12,15 @@ uniform float lit_fraction;
 uniform float window_brightness;
 
 const vec3 TO_MOON = normalize(vec3(-0.35, 0.8, 0.5));
-const vec3 MOONLIGHT = vec3(0.07, 0.08, 0.12);
-const vec3 SKY_AMBIENT = vec3(0.04, 0.045, 0.07);
-const vec3 STREET_GLOW = vec3(0.09, 0.06, 0.03);
+const vec3 MOONLIGHT = vec3(0.26, 0.29, 0.40);
+const vec3 SKY_AMBIENT = vec3(0.17, 0.18, 0.25);
+const vec3 STREET_GLOW = vec3(0.34, 0.23, 0.12);
 const float STREET_GLOW_HEIGHT = 120.0;
 
 const vec3 WARM_LIGHT = vec3(1.0, 0.74, 0.42);
 const vec3 COOL_LIGHT = vec3(0.62, 0.72, 0.85);
-const vec3 DARK_GLASS = vec3(0.012, 0.016, 0.028);
-const vec3 ROOF_COLOR = vec3(0.10, 0.10, 0.11);
+const vec3 DARK_GLASS = vec3(0.02, 0.026, 0.045);
+const vec3 ROOF_COLOR = vec3(0.16, 0.16, 0.17);
 
 const float TOWER_MIN_FLOORS = 18.0;
 const float TOWER_FULL_FLOORS = 40.0;
@@ -37,10 +37,10 @@ float hash(vec2 p) {
 
 vec3 wallColor() {
     float pick = hash(seed * 5.3 + 1.0);
-    if (pick < 0.30) return vec3(0.34, 0.33, 0.33);
-    if (pick < 0.55) return vec3(0.30, 0.17, 0.12);
-    if (pick < 0.80) return vec3(0.12, 0.14, 0.18);
-    return vec3(0.46, 0.43, 0.38);
+    if (pick < 0.30) return vec3(0.42, 0.41, 0.40);
+    if (pick < 0.55) return vec3(0.40, 0.23, 0.17);
+    if (pick < 0.80) return vec3(0.20, 0.23, 0.29);
+    return vec3(0.55, 0.51, 0.45);
 }
 
 vec3 nightLighting(vec3 N) {
