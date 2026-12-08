@@ -8,7 +8,7 @@
 class CameraPath {
 public:
     bool addPoint(const glm::vec3 &point) { // it just skips points basically on top of the last one since those make the curve kink
-        if (!m_points.empty() && glm::length(point - m_points.back()) < 0.5f) return false;
+        if (!m_points.empty() && glm::length(point - m_points.back()) < 50.f) return false;
         m_points.push_back(point);
         m_tableBuilt = false;
         return true;

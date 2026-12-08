@@ -12,6 +12,7 @@
 #include "postprocess/bloom.h"
 #include "postprocess/colorgrading.h"
 #include "postprocess/tonemap.h"
+#include "postprocess/atmosphere.h"
 #include <glm/gtc/matrix_transform.hpp>
 static const float NEAR_PLANE = 1.f;
 static const float FAR_PLANE = 40000.f;
@@ -137,8 +138,23 @@ void Realtime::initializeGL() {
     m_glReady = true;
     m_postProcessor.init(size().width() * m_devicePixelRatio, size().height() * m_devicePixelRatio);
     addBloomPasses(m_postProcessor);
+    // my fog + depth of field pass (old note: "goes first so bloom glows on top of it")
+    // CHANGED: moved after bloom because bloom_combine.frag adds the glow onto `scene` (the untouched render),
+    // not onto `image`, so anything my pass drew before it got thrown away whenever bloom was on.
+    // It still runs before tonemapping, so the fog and blur happen on the HDR colors and fog dims the glow too.
+    addAtmospherePass(m_postProcessor);
     addTonemapPass(m_postProcessor);
     addColorGradingPass(m_postProcessor);
+
+    // the city is way bigger than the project 6 scenes so my fog and focus start at city sized values
+    // CHANGED from 0.0003: exp(-0.0002 * 3300) keeps about half the skyline color across the river,
+    // the far buildings around 6000 units fade about 70% into the glow, and the water up close stays clear
+    // CHANGED again to 0.0003 for height fog: this is now the density at water level and it thins going up,
+    // so at the camera's height (~140) it's about 0.0002 again, the street level gets thicker haze and tower tops stay clearer
+    atmosphereSettings.fogDensity = 0.0003f;
+    atmosphereSettings.focusDistance = 3300.f; // about how far the skyline is from where the camera starts
+    atmosphereSettings.focusRange = 1500.f;
+
     m_sky.init();
     m_cityShader.load(":/resources/shaders/city.vert", ":/resources/shaders/city.frag");
     m_city.load(":/resources/city/manhattan.bin");
@@ -201,6 +217,12 @@ void Realtime::paintGL() {
     m_phongShader.unbind();
     if (m_showParticles) m_particleRenderer.render(m_particles, m_camera, m_cityMode ? NEAR_PLANE : 0.1f, m_cityMode ? FAR_PLANE : 1000.f);
     if (m_cityMode && m_showParticles) m_particleRenderer.renderCityWeather(m_particles,m_camera,m_weatherTime,m_terrain.heightTexture());
+    // my fog and depth of field need the same near and far planes the camera is using right now
+    atmosphereSettings.nearPlane = m_cityMode ? NEAR_PLANE : 0.1f;
+    atmosphereSettings.farPlane = m_cityMode ? FAR_PLANE : 1000.f;
+    // NEW: the height fog needs to know where each pixel is in the world, so it gets the camera too
+    atmosphereSettings.inverseViewProjection = glm::inverse(m_camera.getProjMatrix() * m_camera.getViewMatrix());
+    atmosphereSettings.cameraPosition = m_camera.getPos();
     m_postProcessor.present(outputFbo);
     m_benchmark.endFrame(m_enableInstancing);
 }
@@ -372,6 +394,99 @@ void Realtime::keyPressEvent(QKeyEvent *event) {
         event->accept();
         return;
     }
+
+    // my fog, depth of field and camera path keys, picked so they don't clash with the particle and texture keys above
+    AtmosphereSettings &atmosphere = atmosphereSettings; // just a shorter name
+    bool isMyKey = true;
+    bool printFog = false;
+    bool printDof = false;
+    switch (key) {
+    // / toggles the depth debug view
+    case Qt::Key_Slash:
+        atmosphere.showDepthView = !atmosphere.showDepthView;
+        std::cout << "Depth view " << (atmosphere.showDepthView ? "on" : "off") << std::endl;
+        break;
+
+    // fog: X on/off, ; linear/exponential, ' color, [ ] density (25% each press since the city is huge)
+    case Qt::Key_X: atmosphere.fogEnabled = !atmosphere.fogEnabled; printFog = true; break;
+    case Qt::Key_Semicolon: atmosphere.fogLinear = !atmosphere.fogLinear; printFog = true; break;
+    case Qt::Key_Apostrophe: {
+        // CHANGED: now switches between the sky-matched haze and a fixed light gray fog
+        bool isGray = !atmosphere.fogMatchSky;
+        atmosphere.fogMatchSky = isGray;
+        atmosphere.fogColor = isGray ? glm::vec3(0.35f, 0.22f, 0.17f) : glm::vec3(0.75f, 0.75f, 0.78f); // warm city haze or light gray
+        printFog = true;
+        break;
+    }
+    case Qt::Key_BracketLeft: atmosphere.fogDensity /= 1.25f; printFog = true; break;
+    case Qt::Key_BracketRight: atmosphere.fogDensity *= 1.25f; printFog = true; break;
+
+    // depth of field: Z on/off, , . focus closer/farther, 9 0 narrower/wider in focus range, - = blur strength
+    // focus and range change by 10% each press since city distances are in the thousands
+    case Qt::Key_Z: atmosphere.dofEnabled = !atmosphere.dofEnabled; printDof = true; break;
+    case Qt::Key_Comma: atmosphere.focusDistance /= 1.1f; printDof = true; break;
+    case Qt::Key_Period: atmosphere.focusDistance *= 1.1f; printDof = true; break;
+    case Qt::Key_9: atmosphere.focusRange /= 1.1f; printDof = true; break;
+    case Qt::Key_0: atmosphere.focusRange *= 1.1f; printDof = true; break;
+    case Qt::Key_Minus: atmosphere.maxBlurRadius = std::max(0.f, atmosphere.maxBlurRadius - 2.f); printDof = true; break;
+    case Qt::Key_Equal: atmosphere.maxBlurRadius += 2.f; printDof = true; break;
+
+    // camera path: E adds a point where the camera is, O clears, Enter play/pause, \ loop, up/down arrows change speed
+    case Qt::Key_E: {
+        glm::vec3 cameraPosition = m_camera.getPos();
+        if (m_cameraPath.addPoint(cameraPosition)) {
+            std::cout << "Path point " << m_cameraPath.pointCount() << " at ("
+                      << cameraPosition.x << ", " << cameraPosition.y << ", " << cameraPosition.z << ")" << std::endl;
+        } else {
+            std::cout << "Too close to the last point, skipped it" << std::endl;
+        }
+        break;
+    }
+    case Qt::Key_O:
+        m_cameraPath.clear();
+        m_pathPlaying = false;
+        m_pathDistance = 0.f;
+        std::cout << "Camera path cleared" << std::endl;
+        break;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        if (m_cameraPath.totalLength() <= 0.f) {
+            std::cout << "Need at least 2 different points to play a path" << std::endl;
+        } else {
+            m_pathPlaying = !m_pathPlaying;
+            if (m_pathPlaying && m_pathDistance >= m_cameraPath.totalLength()) m_pathDistance = 0.f; // just restarts if it already finished
+            std::cout << "Camera path " << (m_pathPlaying ? "playing" : "paused") << std::endl;
+        }
+        break;
+    case Qt::Key_Backslash:
+        m_cameraPath.setLooped(!m_cameraPath.isLooped());
+        std::cout << "Path loop " << (m_cameraPath.isLooped() ? "on" : "off") << std::endl;
+        break;
+    case Qt::Key_Up: m_pathSpeed *= 1.25f; std::cout << "Path speed " << m_pathSpeed << std::endl; break;
+    case Qt::Key_Down: m_pathSpeed /= 1.25f; std::cout << "Path speed " << m_pathSpeed << std::endl; break;
+
+    default:
+        isMyKey = false;
+        break;
+    }
+    if (printFog) {
+        std::cout << "Fog " << (atmosphere.fogEnabled ? "on" : "off")
+        << " | " << (atmosphere.fogLinear ? "linear" : "exponential")
+        << " | density " << atmosphere.fogDensity
+        << " | color " << (atmosphere.fogMatchSky ? "matches sky" : "gray") << std::endl;
+    }
+    if (printDof) {
+        std::cout << "DoF " << (atmosphere.dofEnabled ? "on" : "off")
+        << " | focus " << atmosphere.focusDistance
+        << " | range " << atmosphere.focusRange
+        << " | max blur " << atmosphere.maxBlurRadius << "px" << std::endl;
+    }
+    if (isMyKey) {
+        update();
+        event->accept();
+        return;
+    }
+
     auto it = m_keyMap.find(key);
     if (it != m_keyMap.end()) {
         it->second = true;
@@ -451,10 +566,47 @@ void Realtime::timerEvent(QTimerEvent *event) {
     float forward = keyAxis(Qt::Key_W, Qt::Key_S);
     float right = keyAxis(Qt::Key_D, Qt::Key_A);
     float up = keyAxis(Qt::Key_Space, Qt::Key_Control);
-    m_camera.move(forward, right, up, speed * deltaTime);
+    if (m_pathPlaying) {
+        updateCameraOnPath(deltaTime); // the path drives the camera instead of WASD
+    } else {
+        m_camera.move(forward, right, up, speed * deltaTime);
+    }
     if(m_cityMode && m_terrain.ready()){auto p=m_camera.getPos();float minY=m_terrain.ground(p.x,p.z)+5.f;if(p.y<minY)m_camera.move(0,0,1,minY-p.y); }
 
     update(); // asks for a PaintGL() call to occur
+}
+
+// this is need so that we can move the camera along the path at a steady speed and points it the way it is going
+void Realtime::updateCameraOnPath(float deltaTime) {
+    float pathLength = m_cameraPath.totalLength();
+    m_pathDistance += m_pathSpeed * deltaTime;
+    if (m_pathDistance >= pathLength) {
+        if (m_cameraPath.isLooped()) {
+            m_pathDistance = std::fmod(m_pathDistance, pathLength);
+        } else {
+            m_pathDistance = pathLength;
+            m_pathPlaying = false;
+            std::cout << "Camera path finished" << std::endl;
+        }
+    }
+
+    glm::vec3 position = m_cameraPath.positionAtDistance(m_pathDistance);
+    float lookStep = 30.f; // look from a bit behind to a bit ahead so the camera faces where its travelling (bigger than project 6 since the city is huge)
+    float aheadDistance = m_pathDistance + lookStep;
+    float behindDistance = m_pathDistance - lookStep;
+    if (m_cameraPath.isLooped()) {
+        aheadDistance = std::fmod(aheadDistance, pathLength);
+        behindDistance = std::fmod(behindDistance + pathLength, pathLength);
+    }
+    glm::vec3 lookDirection = m_cameraPath.positionAtDistance(aheadDistance) - m_cameraPath.positionAtDistance(behindDistance);
+    if (glm::length(lookDirection) < 0.0001f) return;
+    lookDirection = glm::normalize(lookDirection);
+    // this just turns toward the new direction a bit each frame instead of snapping so it doesnt whip around
+    glm::vec3 smoothedLook = glm::mix(glm::normalize(m_camera.getLook()), lookDirection, std::min(1.f, deltaTime * 4.f));
+    if (glm::length(smoothedLook) > 0.0001f) lookDirection = glm::normalize(smoothedLook);
+    glm::vec3 upDirection(0.f, 1.f, 0.f); // just world up breaks if we are looking straight up or down and so we can switch to a different up there
+    if (std::abs(glm::dot(lookDirection, upDirection)) > 0.99f) upDirection = glm::vec3(0.f, 0.f, -1.f);
+    m_camera.setPose(position, lookDirection, upDirection); // was setCameraData in project 6, setPose keeps the field of view
 }
 
 // DO NOT EDIT

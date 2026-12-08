@@ -17,6 +17,11 @@ static void setAtmosphereUniforms(const Shader &shader, int run) {
     shader.setInt("fogLinear", atmosphereSettings.fogLinear);
     shader.setFloat("fogDensity", atmosphereSettings.fogDensity);
     shader.setVec3("fogColor", atmosphereSettings.fogColor);
+    shader.setInt("fogMatchSky", atmosphereSettings.fogMatchSky);
+    shader.setFloat("fogHeightFalloff", atmosphereSettings.fogHeightFalloff);
+    shader.setFloat("fogBaseHeight", atmosphereSettings.fogBaseHeight);
+    shader.setMat4("inverseViewProjection", atmosphereSettings.inverseViewProjection);
+    shader.setVec3("cameraPosition", atmosphereSettings.cameraPosition);
     shader.setInt("dofEnabled", atmosphereSettings.dofEnabled);
     shader.setFloat("focusDistance", atmosphereSettings.focusDistance);
     shader.setFloat("focusRange", atmosphereSettings.focusRange);
