@@ -8,9 +8,8 @@
 #include <glm/glm.hpp>
 #include "utils/shader.h"
 #include "utils/scenedata.h"
-#include "utils/sceneparser.h"
-#include "shapes/ShapeManager.h"
 #include "camera/camera.h"
+#include "city/city.h"
 #include "postprocess/postprocessor.h"
 
 #include <unordered_map>
@@ -24,7 +23,6 @@ class Realtime : public QOpenGLWidget
 public:
     Realtime(QWidget *parent = nullptr);
     void finish();                                      // Called on program exit
-    void sceneChanged();
     void settingsChanged();
     void saveViewportImage(std::string filePath);
 
@@ -44,6 +42,7 @@ private:
     void mouseMoveEvent(QMouseEvent *event) override;
     void timerEvent(QTimerEvent *event) override;
     float keyAxis(Qt::Key positive, Qt::Key negative);
+    void drawCity();
 
     // Tick Related Variables
     int m_timer;                                        // Stores timer which attempts to run ~60 times per second
@@ -57,13 +56,10 @@ private:
     // Device Correction Variables
     double m_devicePixelRatio;
 
-    //gl handles
-    Shader m_shader;
     PostProcessor m_postProcessor;
 
-    // one mesh per primitive
-    ShapeManager m_shapes;
+    City m_city;
+    Shader m_cityShader;
 
     Camera m_camera;
-    RenderData m_renderData;
 };

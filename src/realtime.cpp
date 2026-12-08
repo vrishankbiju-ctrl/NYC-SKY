@@ -8,6 +8,25 @@
 #include "postprocess/bloom.h"
 #include "postprocess/colorgrading.h"
 
+static const float NEAR_PLANE = 2.f;
+static const float FAR_PLANE = 40000.f;
+static const float MOVE_SPEED = 300.f;
+static const float BOOST = 4.f;
+
+static SceneCameraData cameraAcrossEastRiver() {
+    glm::vec3 pos = glm::vec3(300.f, 140.f, 3300.f);
+    glm::vec3 target = glm::vec3(300.f, 230.f, 0.f);
+
+    SceneCameraData camera;
+    camera.pos = glm::vec4(pos, 1.f);
+    camera.look = glm::vec4(glm::normalize(target - pos), 0.f);
+    camera.up = glm::vec4(0.f, 1.f, 0.f, 0.f);
+    camera.heightAngle = glm::radians(40.f);
+    camera.aperture = 0.f;
+    camera.focalLength = 0.f;
+    return camera;
+}
+
 // ================== Rendering the Scene!
 
 Realtime::Realtime(QWidget *parent)
@@ -23,6 +42,7 @@ Realtime::Realtime(QWidget *parent)
     m_keyMap[Qt::Key_D]       = false;
     m_keyMap[Qt::Key_Control] = false;
     m_keyMap[Qt::Key_Space]   = false;
+    m_keyMap[Qt::Key_Shift]   = false;
 
     // If you must use this function, do not edit anything above this
 }
@@ -32,8 +52,8 @@ void Realtime::finish() {
     this->makeCurrent();
 
     // Students: anything requiring OpenGL calls when the program exits should be done here
-    m_shapes.destroy();
-    m_shader.destroy();
+    m_city.destroy();
+    m_cityShader.destroy();
     m_postProcessor.destroy();
 
     this->doneCurrent();
@@ -64,16 +84,16 @@ void Realtime::initializeGL() {
     // Students: anything requiring OpenGL calls when the program starts should be done here
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
-    //compiles link vertex/frag
-    m_shader.load(":/resources/shaders/default.vert", ":/resources/shaders/default.frag");
     m_postProcessor.init(size().width() * m_devicePixelRatio, size().height() * m_devicePixelRatio);
     addBloomPasses(m_postProcessor);
     addColorGradingPass(m_postProcessor);
 
-    m_shapes.update(settings.shapeParameter1, settings.shapeParameter2);
+    m_cityShader.load(":/resources/shaders/city.vert", ":/resources/shaders/city.frag");
+    m_city.load(":/resources/city/manhattan.bin");
 
     m_camera.setAspectRatio(float(size().width()) / float(size().height()));
-    m_camera.setClipPlanes(settings.nearPlane, settings.farPlane);
+    m_camera.setData(cameraAcrossEastRiver());
+    m_camera.setClipPlanes(NEAR_PLANE, FAR_PLANE);
 }
 
 void Realtime::paintGL() {
@@ -84,24 +104,17 @@ void Realtime::paintGL() {
     m_postProcessor.beginScene();
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    m_shader.use();
-
-    m_shader.setMat4("view_matrix", m_camera.getViewMatrix());
-    m_shader.setMat4("proj_matrix", m_camera.getProjMatrix());
-    m_shader.setVec3("camera_pos", m_camera.getPos());
-    m_shader.setGlobals(m_renderData.globalData);
-    m_shader.setLights(m_renderData.lights);
-
-    for (const RenderShapeData &shape : m_renderData.shapes) {
-        m_shader.setMat4("model_matrix", shape.ctm);
-        m_shader.setMat3("normal_matrix", glm::inverse(glm::transpose(glm::mat3(shape.ctm))));
-        m_shader.setMaterial(shape.primitive.material);
-        m_shapes.draw(shape.primitive.type);
-    }
-
-    m_shader.unuse();
+    drawCity();
 
     m_postProcessor.present(outputFbo);
+}
+
+void Realtime::drawCity() {
+    m_cityShader.use();
+    m_cityShader.setMat4("view_matrix", m_camera.getViewMatrix());
+    m_cityShader.setMat4("proj_matrix", m_camera.getProjMatrix());
+    m_city.draw(settings.cityExactOutlines);
+    m_cityShader.unuse();
 }
 
 void Realtime::resizeGL(int w, int h) {
@@ -113,25 +126,8 @@ void Realtime::resizeGL(int w, int h) {
     m_camera.setAspectRatio(float(w) / float(h));
 }
 
-void Realtime::sceneChanged() {
-    RenderData data;
-    if (!SceneParser::parse(settings.sceneFilePath, data)) {
-        std::cout << "Failed to parse scene: " << settings.sceneFilePath << std::endl;
-        return;
-    }
-
-    m_renderData = data;
-    m_camera.setData(m_renderData.cameraData);
-
-    update(); // asks for a PaintGL() call to occur
-}
-
 void Realtime::settingsChanged() {
     if (!isValid()) return;
-
-    makeCurrent();
-    m_shapes.update(settings.shapeParameter1, settings.shapeParameter2);
-    m_camera.setClipPlanes(settings.nearPlane, settings.farPlane);
 
     update(); // asks for a PaintGL() call to occur
 }
@@ -187,7 +183,7 @@ void Realtime::timerEvent(QTimerEvent *event) {
     m_elapsedTimer.restart();
 
     // Use deltaTime and m_keyMap here to move around
-    const float speed = 5.f;
+    float speed = m_keyMap[Qt::Key_Shift] ? MOVE_SPEED * BOOST : MOVE_SPEED;
     float forward = keyAxis(Qt::Key_W, Qt::Key_S);
     float right = keyAxis(Qt::Key_D, Qt::Key_A);
     float up = keyAxis(Qt::Key_Space, Qt::Key_Control);

@@ -1,0 +1,93 @@
+{
+  "source": "https://data.cityofnewyork.us/resource/5zhs-2jue.json",
+  "baked": "2026-12-07",
+  "format_version": 2,
+  "units": "meters",
+  "axes": {
+    "+x": "uptown",
+    "+y": "up",
+    "+z": "crosstown towards the East River"
+  },
+  "origin": {
+    "what": "Empire State Building",
+    "lat": 40.748433,
+    "lon": -73.985656
+  },
+  "grid_bearing_degrees": 29.0,
+  "filters": {
+    "boroughs": [
+      1
+    ],
+    "min_height_m": 4.0,
+    "min_area_m2": 20.0,
+    "min_hole_area_m2": 10.0,
+    "simplify_m": 0.5
+  },
+  "buildings": 44040,
+  "holes": 817,
+  "vertices": 364288,
+  "skipped": {
+    "other borough": 62953,
+    "not a building": 488,
+    "no height": 51,
+    "too short": 419,
+    "too small": 14,
+    "bad outline": 0
+  },
+  "height_m": {
+    "min": 4.0,
+    "max": 472.44
+  },
+  "extent_m": {
+    "x": [
+      -5802,
+      15768
+    ],
+    "z": [
+      -2577,
+      2796
+    ]
+  },
+  "tallest": [
+    {
+      "bin": 1090180,
+      "height_m": 472.4
+    },
+    {
+      "bin": 1023728,
+      "height_m": 435.3
+    },
+    {
+      "bin": 1088469,
+      "height_m": 429.3
+    },
+    {
+      "bin": 1090825,
+      "height_m": 427.0
+    },
+    {
+      "bin": 1088817,
+      "height_m": 425.5
+    },
+    {
+      "bin": 1035787,
+      "height_m": 425.5
+    },
+    {
+      "bin": 1088961,
+      "height_m": 385.6
+    },
+    {
+      "bin": 1015862,
+      "height_m": 377.6
+    },
+    {
+      "bin": 1088797,
+      "height_m": 324.3
+    },
+    {
+      "bin": 1090777,
+      "height_m": 320.0
+    }
+  ]
+}

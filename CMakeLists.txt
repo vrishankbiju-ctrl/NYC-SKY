@@ -38,6 +38,9 @@ add_executable(${PROJECT_NAME}
     src/postprocess/bloom.cpp
     src/postprocess/colorgrading.cpp
     src/camera/camera.cpp
+    src/city/city.cpp
+    src/city/citydata.cpp
+    src/city/triangulate.cpp
     src/shapes/Shape.cpp
     src/shapes/ShapeManager.cpp
     src/shapes/Cube.cpp
@@ -58,6 +61,9 @@ add_executable(${PROJECT_NAME}
     src/postprocess/bloom.h
     src/postprocess/colorgrading.h
     src/camera/camera.h
+    src/city/city.h
+    src/city/citydata.h
+    src/city/triangulate.h
     src/shapes/Shape.h
     src/shapes/ShapeManager.h
     src/shapes/Cube.h
@@ -96,6 +102,9 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
         resources/shaders/bloom_blur.frag
         resources/shaders/bloom_combine.frag
         resources/shaders/color_grade.frag
+        resources/shaders/city.vert
+        resources/shaders/city.frag
+        resources/city/manhattan.bin
 )
 
 # GLEW: this provides support for Windows (including 64-bit)

@@ -2,7 +2,6 @@
 
 #include <QMainWindow>
 #include <QCheckBox>
-#include <QSlider>
 #include <QSpinBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -20,12 +19,7 @@ public:
 
 private:
     void connectUIElements();
-    void connectParam1();
-    void connectParam2();
-    void connectNear();
-    void connectFar();
-
-    void connectUploadFile();
+    void connectCity();
     void connectSaveImage();
     void connectPostProcessing();
     QFormLayout *makeBloomControls();
@@ -34,16 +28,8 @@ private:
     Realtime *realtime;
     AspectRatioWidget *aspectRatioWidget;
 
-    QPushButton *uploadFile;
+    QCheckBox *outlinesCheck;
     QPushButton *saveImage;
-    QSlider *p1Slider;
-    QSlider *p2Slider;
-    QSpinBox *p1Box;
-    QSpinBox *p2Box;
-    QSlider *nearSlider;
-    QSlider *farSlider;
-    QDoubleSpinBox *nearBox;
-    QDoubleSpinBox *farBox;
 
     QCheckBox *bloomCheck;
     QDoubleSpinBox *bloomThresholdBox;
@@ -57,13 +43,7 @@ private:
     QDoubleSpinBox *temperatureBox;
 
 private slots:
-    void onUploadFile();
     void onSaveImage();
-    void onValChangeP1(int newValue);
-    void onValChangeP2(int newValue);
-    void onValChangeNearSlider(int newValue);
-    void onValChangeFarSlider(int newValue);
-    void onValChangeNearBox(double newValue);
-    void onValChangeFarBox(double newValue);
     void onPostProcessingChanged();
+    void onCityChanged();
 };

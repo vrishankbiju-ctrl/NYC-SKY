@@ -180,3 +180,6 @@ Thumbs.db
 build
 
 .idea
+
+# raw download cache for tools/bake_footprints.py
+tools/.cache/
