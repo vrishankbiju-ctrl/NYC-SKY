@@ -8,7 +8,7 @@ public:
     void initialize();
     void render(const ParticleSystem& system,const Camera& camera,float nearPlane,float farPlane);
     void destroy();
-    void renderCityWeather(const ParticleSystem&, const Camera&, float elapsed);
+    void renderCityWeather(const ParticleSystem&, const Camera&, float elapsed, GLuint heightTexture=0);
 private:
     using Instance = std::array<float,11>; // position, RGBA, width, projected velocity XY, length (0 for round particles)
     void draw(const std::vector<Instance>& batch);

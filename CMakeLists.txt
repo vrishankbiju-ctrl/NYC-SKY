@@ -47,6 +47,8 @@ add_executable(${PROJECT_NAME}
     src/shapes/GPUMesh.h
 
 
+    src/terrain/Terrain.cpp
+    src/terrain/Terrain.h
     src/realtime.cpp
     src/mainwindow.cpp
     src/settings.cpp
@@ -127,6 +129,13 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
     PREFIX
         "/"
     FILES
+        resources/shaders/terrain.vert
+        resources/shaders/terrain.frag
+        resources/city/elevation.bin
+        resources/city/landcover.png
+        resources/city/pavement_albedo.png
+        resources/city/pavement_normal.png
+        resources/city/terrain_sources.json
         resources/shaders/surface.vert
         resources/shaders/surface.frag
         resources/shaders/city_snow.vert
@@ -178,4 +187,8 @@ if(BUILD_TESTING)
     target_link_libraries(particle_system_test PRIVATE glm)
     set_target_properties(particle_system_test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
     add_test(NAME particle_system_cpu COMMAND particle_system_test)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/city/terrain_imagery.png")
+    qt6_add_resources(${PROJECT_NAME} "TerrainImagery" PREFIX "/" FILES resources/city/terrain_imagery.png)
 endif()

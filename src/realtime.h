@@ -11,6 +11,7 @@
 #include "utils/sceneparser.h"
 #include "camera/camera.h"
 #include "city/city.h"
+#include "terrain/Terrain.h"
 #include "sky/sky.h"
 #include "postprocess/postprocessor.h"
 #include "rendering/InstanceRenderer.h"
@@ -78,6 +79,9 @@ private:
 
     void drawCity();
     City m_city;
+    Terrain m_terrain;
+    float m_snowCover=0.f;
+    bool m_reflectionsEnabled=true;
     Sky m_sky;
     Shader m_cityShader;
     bool m_cityMode = true;

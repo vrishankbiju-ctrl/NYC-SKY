@@ -16,11 +16,12 @@ public:
     void resetTime() { m_scrollTime = 0.0; }
     const TextureManager& textures() const { return m_textures; }
     size_t count() const { return m_texturedShapes.size(); }
+    void setReflection(GLuint texture) { m_reflection=texture; }
     void prepare(const PhongShader& shader) const;
     void render(const RenderData& scene, InstanceRenderer& meshes, const PhongShader& shader, bool instanced) const;
 private:
     TextureManager m_textures;
-    GLuint m_waterMask=0;
+    GLuint m_waterMask=0,m_reflection=0;
     std::vector<size_t> m_texturedShapes;
     bool m_scrollPaused = false, m_enableTextures = true;
     bool m_enableNormals = true;

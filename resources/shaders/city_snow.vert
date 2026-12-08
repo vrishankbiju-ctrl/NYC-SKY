@@ -3,6 +3,8 @@ uniform mat4 view, projection;
 uniform vec3 cameraPos;
 uniform float elapsed, intensity;
 uniform int layer, rainMode;
+uniform sampler2D terrainHeight;
+uniform bool hasTerrain;
 uniform float rainSpeed, rainWidth, rainLength, rainWind;
 out vec2 uv;
 out vec4 tint;
@@ -23,6 +25,7 @@ void main(){
     float y=base+mod(phase*height-elapsed*speed,height);
     if(rainMode==1) xz.x+=rainWind*(height-(y-base))/speed;
     else xz+=vec2(sin(elapsed*.6+phase*6.28),cos(elapsed*.5+phase*6.28))*2.0;
+    if(hasTerrain){vec2 t=(xz+vec2(8000))/vec2(26000,16000);if(all(greaterThanEqual(t,vec2(0)))&&all(lessThanEqual(t,vec2(1)))){vec2 tc=(t*vec2(520,320)+.5)/vec2(521,321);y+=texture(terrainHeight,tc).r;}}
     vec3 p=vec3(xz.x,y,xz.y); float d=length(p-cameraPos);
     float fade=layer==0?1.0-smoothstep(110.0,180.0,d):smoothstep(120.0,240.0,d)*(1.0-smoothstep(5000.0,8500.0,d));
     vec4 eye=view*vec4(p,1.0); vec4 clip=projection*eye;

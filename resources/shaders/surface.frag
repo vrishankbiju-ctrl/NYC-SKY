@@ -3,6 +3,9 @@
 in vec2 vUV;
 uniform bool useTexture;
 uniform bool useWaterMask;
+uniform bool useReflection;
+uniform sampler2D reflectionTexture;
+uniform vec2 reflectionViewport;
 uniform sampler2D waterMask;
 uniform sampler2D colorTexture;
 uniform vec2 textureRepeat;
@@ -93,7 +96,7 @@ void main() {
     if (useWaterMask) {
         vec2 maskUV=vec2((vWorldPos.x+8000.0)/26000.0,(8000.0-vWorldPos.z)/16000.0);
         if (vWorldNormal.y<0.5 || any(lessThan(maskUV,vec2(0))) || any(greaterThan(maskUV,vec2(1)))) discard;
-        if (texture(waterMask,clamp(maskUV,vec2(.0001),vec2(.9999))).r<.5) discard;
+        if (textureLod(waterMask,maskUV,0.0).r<.5) discard;
     }
     vec3 N = normalize(vWorldNormal);
     if (useNormalMap) N = mappedNormal(N);
@@ -157,5 +160,6 @@ void main() {
         color += attenuation * lightColors[i] * (diffuse + specular);
     }
 
+    if(useWaterMask && useReflection){vec2 uv=gl_FragCoord.xy/reflectionViewport; uv+=N.xz*.012; float fresnel=.12+.73*pow(1-clamp(dot(N,V),0,1),5); color=mix(color,texture(reflectionTexture,clamp(uv,vec2(.001),vec2(.999))).rgb,fresnel);}
     fragColor = vec4(color, 1.0);
 }

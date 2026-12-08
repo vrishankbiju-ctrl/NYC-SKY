@@ -29,6 +29,8 @@ bool TextureRenderer::update(float dt) {
     return true;
 }
 void TextureRenderer::prepare(const PhongShader& shader) const {
+    glUniform1i(glGetUniformLocation(shader.program(), "useReflection"), false);
+    glUniform1i(glGetUniformLocation(shader.program(), "reflectionTexture"), 3);
     glUniform1i(glGetUniformLocation(shader.program(), "useTexture"), false);
     glUniform1i(glGetUniformLocation(shader.program(), "useWaterMask"), false);
     glUniform1i(glGetUniformLocation(shader.program(), "waterMask"), 2);
@@ -49,6 +51,8 @@ void TextureRenderer::render(const RenderData& scene, InstanceRenderer& meshes, 
         const auto& material = shape.primitive.material;
         const bool cityWater=material.textureMap.filename==":/scenefiles/textures/scroll_water.png";
         if (cityWater && !m_waterMask) continue;
+        glUniform1i(glGetUniformLocation(program,"useReflection"),cityWater && m_reflection);
+        if(cityWater && m_reflection){GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);glUniform2f(glGetUniformLocation(program,"reflectionViewport"),float(vp[2]),float(vp[3]));glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,m_reflection);}
         glUniform1i(glGetUniformLocation(program,"useWaterMask"),cityWater);
         if (cityWater) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,m_waterMask); }
         const GLuint texture = m_textures.textureForShape(shape);
@@ -84,6 +88,8 @@ void TextureRenderer::render(const RenderData& scene, InstanceRenderer& meshes, 
         glFrontFace(GL_CCW);
     }
     glUniform1i(glGetUniformLocation(program,"useWaterMask"),false);
+    glUniform1i(glGetUniformLocation(program,"useReflection"),false);
+    glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D,0);
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,0);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);

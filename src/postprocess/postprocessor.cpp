@@ -40,12 +40,11 @@ void PostProcessor::destroy() {
     m_passes.clear();
 }
 
-void PostProcessor::addPass(const char *fragPath, RunCount runCount, SetUniforms setUniforms, bool holdsInput) {
+void PostProcessor::addPass(const char *fragPath, RunCount runCount, SetUniforms setUniforms) {
     Pass pass;
     pass.shader.load(":/resources/shaders/fullscreen.vert", fragPath);
     pass.runCount = std::move(runCount);
     pass.setUniforms = std::move(setUniforms);
-    pass.holdsInput = holdsInput;
     m_passes.push_back(std::move(pass));
 }
 
@@ -70,22 +69,13 @@ void PostProcessor::present(GLuint outputFbo) const {
         return;
     }
 
-    const int sceneTarget = -1;
-    int inputTarget = sceneTarget;
-    int heldTarget = sceneTarget;
-    auto colorOf = [this](int target) { return target < 0 ? m_scene.color : m_scratch[target].color; };
-
     glDisable(GL_DEPTH_TEST);
+    GLuint input = m_scene.color;
     for (size_t i = 0; i < steps.size(); i++) {
-        if (steps[i].pass->holdsInput && steps[i].run == 0) heldTarget = inputTarget;
-
-        int outputTarget = 0;
-        while (outputTarget == inputTarget || outputTarget == heldTarget) outputTarget++;
-
         bool isLast = i + 1 == steps.size();
-        drawPass(*steps[i].pass, steps[i].run, colorOf(inputTarget), colorOf(heldTarget),
-                 isLast ? outputFbo : m_scratch[outputTarget].fbo);
-        inputTarget = outputTarget;
+        const Target &scratch = m_scratch[i % 2];
+        drawPass(*steps[i].pass, steps[i].run, input, isLast ? outputFbo : scratch.fbo);
+        input = scratch.color;
     }
     glEnable(GL_DEPTH_TEST);
 }
@@ -115,13 +105,14 @@ void PostProcessor::makeTargets() {
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFbo);
 
     m_scene = makeTarget(true);
-    for (Target &scratch : m_scratch) scratch = makeTarget(false);
+    m_scratch[0] = makeTarget(false);
+    m_scratch[1] = makeTarget(false);
 
     glBindFramebuffer(GL_FRAMEBUFFER, previousFbo);
 }
 
 void PostProcessor::destroyTargets() {
-    for (Target *target : {&m_scene, &m_scratch[0], &m_scratch[1], &m_scratch[2]}) {
+    for (Target *target : {&m_scene, &m_scratch[0], &m_scratch[1]}) {
         glDeleteFramebuffers(1, &target->fbo);
         glDeleteTextures(1, &target->color);
         glDeleteTextures(1, &target->depth);
@@ -129,13 +120,11 @@ void PostProcessor::destroyTargets() {
     }
 }
 
-void PostProcessor::drawPass(const Pass &pass, int run, GLuint inputTexture, GLuint heldTexture, GLuint outputFbo) const {
+void PostProcessor::drawPass(const Pass &pass, int run, GLuint inputTexture, GLuint outputFbo) const {
     glBindFramebuffer(GL_FRAMEBUFFER, outputFbo);
     glViewport(0, 0, m_width, m_height);
 
     pass.shader.use();
-    glActiveTexture(GL_TEXTURE3);
-    glBindTexture(GL_TEXTURE_2D, heldTexture);
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, m_scene.depth);
     glActiveTexture(GL_TEXTURE1);
@@ -145,14 +134,13 @@ void PostProcessor::drawPass(const Pass &pass, int run, GLuint inputTexture, GLu
     pass.shader.setInt("image", 0);
     pass.shader.setInt("scene", 1);
     pass.shader.setInt("depth", 2);
-    pass.shader.setInt("held", 3);
     if (pass.setUniforms) pass.setUniforms(pass.shader, run);
 
     glBindVertexArray(m_triangleVao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
 
-    for (GLenum unit : {GL_TEXTURE3, GL_TEXTURE2, GL_TEXTURE1, GL_TEXTURE0}) {
+    for (GLenum unit : {GL_TEXTURE2, GL_TEXTURE1, GL_TEXTURE0}) {
         glActiveTexture(unit);
         glBindTexture(GL_TEXTURE_2D, 0);
     }

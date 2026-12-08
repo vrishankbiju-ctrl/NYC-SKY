@@ -70,7 +70,7 @@ void ParticleRenderer::render(const ParticleSystem& system,const Camera& camera,
     glBlendFuncSeparate(srcRGB,dstRGB,srcA,dstA); glBlendEquationSeparate(eqRGB,eqA); glDepthMask(depthWrite);
     if (!blend) glDisable(GL_BLEND); if (cull) glEnable(GL_CULL_FACE); if (!depthTest) glDisable(GL_DEPTH_TEST);
 }
-void ParticleRenderer::renderCityWeather(const ParticleSystem& system,const Camera& camera,float elapsed) {
+void ParticleRenderer::renderCityWeather(const ParticleSystem& system,const Camera& camera,float elapsed,GLuint heightTexture) {
     const auto& cfg=system.config();
     const bool snow=cfg.snow && cfg.snowIntensity>0.f;
     const bool rain=cfg.rain && cfg.rainIntensity>0.f;
@@ -88,6 +88,7 @@ void ParticleRenderer::renderCityWeather(const ParticleSystem& system,const Came
     glUniformMatrix4fv(u("view"),1,GL_FALSE,glm::value_ptr(camera.getViewMatrix()));
     glUniformMatrix4fv(u("projection"),1,GL_FALSE,glm::value_ptr(camera.getProjMatrix()));
     glUniform3fv(u("cameraPos"),1,glm::value_ptr(camera.getPos()));
+    GLint activeTex,previousHeight;glGetIntegerv(GL_ACTIVE_TEXTURE,&activeTex);glActiveTexture(GL_TEXTURE4);glGetIntegerv(GL_TEXTURE_BINDING_2D,&previousHeight);glBindTexture(GL_TEXTURE_2D,heightTexture);glUniform1i(u("terrainHeight"),4);glUniform1i(u("hasTerrain"),heightTexture!=0);
     glUniform1f(u("elapsed"),elapsed);
     glUniform1f(u("rainSpeed"),cfg.rainSpeed);
     glUniform1f(u("rainWidth"),cfg.rainWidth);
@@ -100,6 +101,7 @@ void ParticleRenderer::renderCityWeather(const ParticleSystem& system,const Came
     };
     if (rain) drawWeather(1,cfg.rainIntensity);
     if (snow) drawWeather(0,cfg.snowIntensity);
+    glBindTexture(GL_TEXTURE_2D,previousHeight);glActiveTexture(activeTex);
     glBindVertexArray(vao); glUseProgram(program); glDepthMask(depthWrite);
     glBlendFuncSeparate(src,dst,sa,da); glBlendEquationSeparate(eq,ea);
     if (!blend) glDisable(GL_BLEND); if(cull) glEnable(GL_CULL_FACE); if(!depth) glDisable(GL_DEPTH_TEST);
