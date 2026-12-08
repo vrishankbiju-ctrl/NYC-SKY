@@ -1,0 +1,65 @@
+{
+  "source": "https://data.cityofnewyork.us/resource/inkn-q76z.json",
+  "baked": "2026-12-08",
+  "format_version": 1,
+  "units": "meters",
+  "axes": {
+    "+x": "uptown",
+    "+y": "up",
+    "+z": "crosstown towards the East River"
+  },
+  "origin": {
+    "what": "Empire State Building",
+    "lat": 40.748433,
+    "lon": -73.985656
+  },
+  "grid_bearing_degrees": 29.0,
+  "filters": {
+    "boroughs": [
+      1
+    ],
+    "kinds": {
+      "1": "street",
+      "2": "highway",
+      "9": "ramp",
+      "10": "alley",
+      "13": "u-turn"
+    },
+    "min_width_m": 3.0,
+    "simplify_m": 0.3
+  },
+  "roads": 11383,
+  "points": 28366,
+  "length_km": 1011.6,
+  "by_kind": {
+    "street": 9700,
+    "highway": 712,
+    "ramp": 893,
+    "alley": 30,
+    "u-turn": 48
+  },
+  "one_way": 8754,
+  "without_lane_counts": 17,
+  "skipped": {
+    "other borough": 11630,
+    "not a road": 3110,
+    "not built": 3,
+    "no width": 203,
+    "too narrow": 3,
+    "bad line": 0
+  },
+  "width_m": {
+    "min": 3.05,
+    "max": 25.91
+  },
+  "extent_m": {
+    "x": [
+      -5778,
+      15779
+    ],
+    "z": [
+      -2544,
+      2832
+    ]
+  }
+}
