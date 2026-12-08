@@ -43,6 +43,10 @@ public:
     void toggleSnow() { m_config.snow = !m_config.snow; }
     void toggleFireworks() { m_config.fireworks = !m_config.fireworks; }
     void togglePaused() { m_paused = !m_paused; }
+    void setRain(bool on) { m_config.rain = on; }
+    void setSnow(bool on) { m_config.snow = on; }
+    void setFireworks(bool on) { m_config.fireworks = on; }
+    void setPaused(bool paused) { m_paused = paused; }
     const std::vector<Particle>& particles() const { return m_particles; }
     const ParticleConfig& config() const { return m_config; }
     bool paused() const { return m_paused; }

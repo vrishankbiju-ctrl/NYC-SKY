@@ -6,6 +6,7 @@
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QPushButton>
+#include <functional>
 #include "realtime.h"
 #include "utils/aspectratiowidget/aspectratiowidget.hpp"
 
@@ -24,6 +25,16 @@ private:
     void connectPostProcessing();
     QFormLayout *makeBloomControls();
     QFormLayout *makeColorGradingControls();
+    QFormLayout *makeFogControls();
+    QFormLayout *makeDepthOfFieldControls();
+    QFormLayout *makeWeatherControls();
+    QFormLayout *makeWaterControls();
+    QFormLayout *makeCameraPathControls();
+    QFormLayout *makeDebugControls();
+
+    QCheckBox *bindCheck(const QString &label, bool &value, std::function<void()> onChange = {});
+    QDoubleSpinBox *bindDouble(double min, double max, double step, int decimals, float &value);
+    QPushButton *makeButton(const QString &label, std::function<void()> onClick);
 
     Realtime *realtime;
     AspectRatioWidget *aspectRatioWidget;

@@ -38,6 +38,15 @@ public:
     void settingsChanged();
     void saveViewportImage(std::string filePath);
 
+    void launchFirework();
+    void resetWeather();
+    void resetWaterScroll();
+    void startBenchmark();
+    void printParticleCount();
+    void addPathPoint();
+    void clearPath();
+    void togglePathPlayback();
+
 public slots:
     void tick(QTimerEvent* event);                      // Called once per tick of m_timer
 
@@ -80,6 +89,7 @@ private:
     PostProcessor m_postProcessor;
 
     void drawCity();
+    void applySettings();
     City m_city;
     Terrain m_terrain;
     Roads m_roads;

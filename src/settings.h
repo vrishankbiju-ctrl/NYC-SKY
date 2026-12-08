@@ -16,6 +16,23 @@ struct Settings {
     float gradeContrast = 1.f;
     float gradeSaturation = 1.f;
     float gradeTemperature = 0.f;
+
+    bool rain = false;
+    bool snow = false;
+    bool fireworks = false;
+    float rainIntensity = 1.f;
+    float snowIntensity = 1.f;
+    bool weatherPaused = false;
+    bool showParticles = true;
+
+    bool reflections = true;
+    bool waterTextures = true;
+    bool waterNormals = true;
+    bool waterScrollPaused = false;
+    bool instancing = true;
+
+    bool pathLooped = false;
+    float pathSpeed = 150.f;
 };
 
 

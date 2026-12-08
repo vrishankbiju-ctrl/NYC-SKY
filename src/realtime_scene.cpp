@@ -111,6 +111,7 @@ void Realtime::showCity() {
     m_particles.reset(cfg);
     m_textureRenderer.resetTime(); m_showParticles = true;
     m_sceneLoaded = true; m_texturesDirty = m_instancesDirty = true;
+    applySettings();
     m_benchmark.cancel(); update();
 }
 

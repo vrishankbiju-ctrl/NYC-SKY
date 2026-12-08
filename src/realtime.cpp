@@ -30,6 +30,10 @@ Realtime::Realtime(QWidget *parent)
     m_keyMap[Qt::Key_Space]   = false;
     m_keyMap[Qt::Key_Shift] = false;
 
+    atmosphereSettings.fogDensity = 0.0003f;
+    atmosphereSettings.focusDistance = 3300.f;
+    atmosphereSettings.focusRange = 1500.f;
+
     // If you must use this function, do not edit anything above this
 }
 
@@ -92,15 +96,6 @@ void Realtime::initializeGL() {
     addAtmospherePass(m_postProcessor);
     addTonemapPass(m_postProcessor);
     addColorGradingPass(m_postProcessor);
-    // the city is way bigger than the project 6 scenes so my fog and focus start at city sized values
-    // CHANGED from 0.0003: exp(-0.0002 * 3300) keeps about half the skyline color across the river,
-    // the far buildings around 6000 units fade about 70% into the glow, and the water up close stays clear
-    // CHANGED again to 0.0003 for height fog: this is now the density at water level and it thins going up,
-    // so at the camera's height (~140) it's about 0.0002 again, the street level gets thicker haze and tower tops stay clearer
-    atmosphereSettings.fogDensity = 0.0003f;
-    atmosphereSettings.focusDistance = 3300.f; // about how far the skyline is from where the camera starts
-    atmosphereSettings.focusRange = 1500.f;
-
     m_sky.init();
     m_cityShader.load(":/resources/shaders/city.vert", ":/resources/shaders/city.frag");
     m_city.load(":/resources/city/manhattan.bin");
@@ -200,6 +195,7 @@ void Realtime::resizeGL(int w, int h) {
 void Realtime::settingsChanged() {
     m_benchmark.cancel();
     if (!m_glReady || !isValid()) return;
+    applySettings();
 
     update(); // asks for a PaintGL() call to occur
 }

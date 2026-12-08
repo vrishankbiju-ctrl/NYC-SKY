@@ -1,11 +1,13 @@
 #include "mainwindow.h"
 #include "settings.h"
+#include "postprocess/atmosphere.h"
 
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QFileDialog>
 #include <QSettings>
 #include <QLabel>
+#include <QScrollArea>
 #include <iostream>
 
 static QLabel *makeHeading(const QString &text) {
@@ -65,6 +67,106 @@ QFormLayout *MainWindow::makeColorGradingControls() {
     return form;
 }
 
+QCheckBox *MainWindow::bindCheck(const QString &label, bool &value, std::function<void()> onChange) {
+    QCheckBox *check = new QCheckBox(label);
+    check->setChecked(value);
+    connect(check, &QCheckBox::clicked, this, [this, check, &value, onChange] {
+        value = check->isChecked();
+        if (onChange) onChange();
+        realtime->settingsChanged();
+        realtime->setFocus();
+    });
+    return check;
+}
+
+QDoubleSpinBox *MainWindow::bindDouble(double min, double max, double step, int decimals, float &value) {
+    QDoubleSpinBox *box = new QDoubleSpinBox();
+    box->setDecimals(decimals);
+    box->setRange(min, max);
+    box->setSingleStep(step);
+    box->setValue(value);
+    box->setMinimumWidth(70);
+    connect(box, &QDoubleSpinBox::valueChanged, this, [this, &value](double newValue) {
+        value = newValue;
+        realtime->settingsChanged();
+    });
+    return box;
+}
+
+QPushButton *MainWindow::makeButton(const QString &label, std::function<void()> onClick) {
+    QPushButton *button = new QPushButton(label);
+    connect(button, &QPushButton::clicked, this, [this, onClick] {
+        onClick();
+        realtime->setFocus();
+    });
+    return button;
+}
+
+QFormLayout *MainWindow::makeFogControls() {
+    AtmosphereSettings &atmosphere = atmosphereSettings;
+    QFormLayout *form = new QFormLayout();
+    form->addRow(bindCheck("Enabled", atmosphere.fogEnabled));
+    form->addRow(bindCheck("Linear falloff", atmosphere.fogLinear));
+    form->addRow(bindCheck("Match sky color", atmosphere.fogMatchSky, [&atmosphere] {
+        atmosphere.fogColor = atmosphere.fogMatchSky ? glm::vec3(0.35f, 0.22f, 0.17f) : glm::vec3(0.75f, 0.75f, 0.78f);
+    }));
+    form->addRow("Density:", bindDouble(0, 0.01, 0.00005, 5, atmosphere.fogDensity));
+    form->addRow(bindCheck("Show depth buffer", atmosphere.showDepthView));
+    return form;
+}
+
+QFormLayout *MainWindow::makeDepthOfFieldControls() {
+    AtmosphereSettings &atmosphere = atmosphereSettings;
+    QFormLayout *form = new QFormLayout();
+    form->addRow(bindCheck("Enabled", atmosphere.dofEnabled));
+    form->addRow("Focus Distance:", bindDouble(1, 40000, 100, 0, atmosphere.focusDistance));
+    form->addRow("Focus Range:", bindDouble(1, 40000, 100, 0, atmosphere.focusRange));
+    form->addRow("Max Blur (px):", bindDouble(0, 100, 2, 0, atmosphere.maxBlurRadius));
+    return form;
+}
+
+QFormLayout *MainWindow::makeWeatherControls() {
+    QFormLayout *form = new QFormLayout();
+    form->addRow(bindCheck("Rain", settings.rain));
+    form->addRow("Rain Intensity:", bindDouble(0, 1, 0.1, 2, settings.rainIntensity));
+    form->addRow(bindCheck("Snow", settings.snow));
+    form->addRow("Snow Intensity:", bindDouble(0, 1, 0.1, 2, settings.snowIntensity));
+    form->addRow(bindCheck("Fireworks", settings.fireworks));
+    form->addRow(makeButton("Launch Firework", [this] { realtime->launchFirework(); }));
+    form->addRow(bindCheck("Show particles", settings.showParticles));
+    form->addRow(bindCheck("Pause weather", settings.weatherPaused));
+    form->addRow(makeButton("Reset Weather", [this] { realtime->resetWeather(); }));
+    return form;
+}
+
+QFormLayout *MainWindow::makeWaterControls() {
+    QFormLayout *form = new QFormLayout();
+    form->addRow(bindCheck("Reflections", settings.reflections));
+    form->addRow(bindCheck("Textures", settings.waterTextures));
+    form->addRow(bindCheck("Normal maps", settings.waterNormals));
+    form->addRow(bindCheck("Pause scrolling", settings.waterScrollPaused));
+    form->addRow(makeButton("Reset Scrolling", [this] { realtime->resetWaterScroll(); }));
+    return form;
+}
+
+QFormLayout *MainWindow::makeCameraPathControls() {
+    QFormLayout *form = new QFormLayout();
+    form->addRow(makeButton("Add Point Here", [this] { realtime->addPathPoint(); }));
+    form->addRow(makeButton("Play / Pause", [this] { realtime->togglePathPlayback(); }));
+    form->addRow(makeButton("Clear Path", [this] { realtime->clearPath(); }));
+    form->addRow(bindCheck("Loop", settings.pathLooped));
+    form->addRow("Speed (m/s):", bindDouble(1, 5000, 25, 0, settings.pathSpeed));
+    return form;
+}
+
+QFormLayout *MainWindow::makeDebugControls() {
+    QFormLayout *form = new QFormLayout();
+    form->addRow(bindCheck("Instanced rendering", settings.instancing));
+    form->addRow(makeButton("Run Benchmark", [this] { realtime->startBenchmark(); }));
+    form->addRow(makeButton("Print Particle Count", [this] { realtime->printParticleCount(); }));
+    return form;
+}
+
 void MainWindow::initialize() {
     realtime = new Realtime;
     aspectRatioWidget = new AspectRatioWidget(this);
@@ -72,7 +174,15 @@ void MainWindow::initialize() {
     QHBoxLayout *hLayout = new QHBoxLayout; // horizontal alignment
     QVBoxLayout *vLayout = new QVBoxLayout(); // vertical alignment
     vLayout->setAlignment(Qt::AlignTop);
-    hLayout->addLayout(vLayout);
+    QWidget *sidebar = new QWidget();
+    sidebar->setLayout(vLayout);
+    QScrollArea *sidebarScroll = new QScrollArea();
+    sidebarScroll->setWidget(sidebar);
+    sidebarScroll->setWidgetResizable(true);
+    sidebarScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    sidebarScroll->setFrameShape(QFrame::NoFrame);
+    sidebarScroll->setMinimumWidth(270);
+    hLayout->addWidget(sidebarScroll);
     hLayout->addWidget(aspectRatioWidget, 1);
     this->setLayout(hLayout);
 
@@ -100,6 +210,18 @@ void MainWindow::initialize() {
     vLayout->addLayout(makeBloomControls());
     vLayout->addWidget(makeHeading("Color Grading"));
     vLayout->addLayout(makeColorGradingControls());
+    vLayout->addWidget(makeHeading("Fog"));
+    vLayout->addLayout(makeFogControls());
+    vLayout->addWidget(makeHeading("Depth of Field"));
+    vLayout->addLayout(makeDepthOfFieldControls());
+    vLayout->addWidget(makeHeading("Weather"));
+    vLayout->addLayout(makeWeatherControls());
+    vLayout->addWidget(makeHeading("Water"));
+    vLayout->addLayout(makeWaterControls());
+    vLayout->addWidget(makeHeading("Camera Path"));
+    vLayout->addLayout(makeCameraPathControls());
+    vLayout->addWidget(makeHeading("Debug"));
+    vLayout->addLayout(makeDebugControls());
 
     connectUIElements();
 }

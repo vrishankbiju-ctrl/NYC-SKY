@@ -14,6 +14,9 @@ public:
     void toggleEnabled() { m_enableTextures = !m_enableTextures; }
     void toggleNormals() { m_enableNormals = !m_enableNormals; }
     void resetTime() { m_scrollTime = 0.0; }
+    void setPaused(bool paused) { m_scrollPaused = paused; }
+    void setEnabled(bool enabled) { m_enableTextures = enabled; }
+    void setNormals(bool enabled) { m_enableNormals = enabled; }
     const TextureManager& textures() const { return m_textures; }
     size_t count() const { return m_texturedShapes.size(); }
     void setReflection(GLuint texture) { m_reflection=texture; }

@@ -52,6 +52,7 @@ add_executable(${PROJECT_NAME}
     src/realtime.cpp
     src/realtime_scene.cpp
     src/realtime_input.cpp
+    src/realtime_actions.cpp
     src/realtime_capture.cpp
     src/mainwindow.cpp
     src/settings.cpp
