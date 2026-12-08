@@ -41,7 +41,7 @@ Realtime::Realtime(QWidget *parent)
     m_keyMap[Qt::Key_A]       = false;
     m_keyMap[Qt::Key_S]       = false;
     m_keyMap[Qt::Key_D]       = false;
-    m_keyMap[Qt::Key_Control] = false;
+    m_keyMap[Qt::Key_Q]       = false;
     m_keyMap[Qt::Key_Space]   = false;
     m_keyMap[Qt::Key_Shift]   = false;
 
@@ -191,10 +191,10 @@ void Realtime::timerEvent(QTimerEvent *event) {
     m_elapsedTimer.restart();
 
     // Use deltaTime and m_keyMap here to move around
-    float speed = m_keyMap[Qt::Key_Shift] ? MOVE_SPEED * BOOST : MOVE_SPEED;
+    float speed = m_keyMap[Qt::Key_Q] ? MOVE_SPEED * BOOST : MOVE_SPEED;
     float forward = keyAxis(Qt::Key_W, Qt::Key_S);
     float right = keyAxis(Qt::Key_D, Qt::Key_A);
-    float up = keyAxis(Qt::Key_Space, Qt::Key_Control);
+    float up = keyAxis(Qt::Key_Space, Qt::Key_Shift);
     m_camera.move(forward, right, up, speed * deltaTime);
 
     update(); // asks for a PaintGL() call to occur
