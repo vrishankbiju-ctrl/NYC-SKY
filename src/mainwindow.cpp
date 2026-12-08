@@ -92,6 +92,9 @@ void MainWindow::initialize() {
     vLayout->addWidget(outlinesCheck);
     vLayout->addLayout(windowForm);
     vLayout->addWidget(saveImage);
+    auto *cityView = new QPushButton("Return to Manhattan");
+    vLayout->addWidget(cityView);
+    connect(cityView, &QPushButton::clicked, this, [this] { realtime->showCity(); realtime->setFocus(); });
 
     vLayout->addWidget(makeHeading("Bloom"));
     vLayout->addLayout(makeBloomControls());

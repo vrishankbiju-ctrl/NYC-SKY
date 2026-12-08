@@ -2,5 +2,5 @@
 
 #include "postprocess/postprocessor.h"
 
-// Adds glow onto whatever image reaches it, so passes added earlier (fog, depth of field) are kept.
+// Must be the first passes added: the combine step adds the glow onto the untouched scene.
 void addBloomPasses(PostProcessor &postProcessor);

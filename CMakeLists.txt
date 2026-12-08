@@ -19,14 +19,36 @@ find_package(Qt6 REQUIRED COMPONENTS Gui)
 find_package(Qt6 REQUIRED COMPONENTS OpenGL)
 find_package(Qt6 REQUIRED COMPONENTS OpenGLWidgets)
 find_package(Qt6 REQUIRED COMPONENTS Xml)
+find_package(OpenGL REQUIRED)
 
 # Allows you to include files from within those directories, without prefixing their filepaths
-include_directories(src)
+include_directories(src ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Specifies .cpp and .h files to be passed to the compiler
 add_executable(${PROJECT_NAME}
     src/main.cpp
+    src/rendering/InstanceRenderer.cpp
+    src/rendering/InstanceRenderer.h
+    src/rendering/PhongShader.cpp
+    src/rendering/PhongShader.h
+    src/rendering/RenderBenchmark.cpp
+    src/rendering/RenderBenchmark.h
+    src/rendering/TextureManager.cpp
+    src/rendering/TextureManager.h
+    src/rendering/TextureRenderer.cpp
+    src/rendering/TextureRenderer.h
+    src/particles/ParticleConfigReader.cpp
+    src/particles/ParticleConfigReader.h
+    src/particles/ParticleRenderer.cpp
+    src/particles/ParticleRenderer.h
+    src/particles/ParticleSystem.cpp
+    src/particles/ParticleSystem.h
+    src/shapes/GPUMesh.cpp
+    src/shapes/GPUMesh.h
 
+
+    src/terrain/Terrain.cpp
+    src/terrain/Terrain.h
     src/realtime.cpp
     src/mainwindow.cpp
     src/settings.cpp
@@ -90,7 +112,8 @@ add_subdirectory(glm)
 
 # GLEW: this creates its library and allows you to `#include "GL/glew.h"`
 add_library(StaticGLEW STATIC glew/src/glew.c)
-include_directories(${PROJECT_NAME} PRIVATE glew/include)
+target_include_directories(${PROJECT_NAME} PRIVATE glew/include)
+target_include_directories(StaticGLEW PRIVATE glew/include)
 
 # Specifies libraries to be linked (Qt components, glew, etc)
 target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -100,6 +123,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt::OpenGLWidgets
     Qt::Xml
     StaticGLEW
+    glm
+    OpenGL::GL
 )
 
 # Specifies other files
@@ -107,6 +132,20 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
     PREFIX
         "/"
     FILES
+        resources/shaders/terrain.vert
+        resources/shaders/terrain.frag
+        resources/city/elevation.bin
+        resources/city/landcover.png
+        resources/city/pavement_albedo.png
+        resources/city/pavement_normal.png
+        resources/city/terrain_sources.json
+        resources/shaders/surface.vert
+        resources/shaders/surface.frag
+        resources/shaders/city_snow.vert
+        resources/shaders/particle.vert
+        resources/shaders/particle.frag
+        scenefiles/textures/scroll_water.png
+        scenefiles/textures/normal_ripples.png
         resources/shaders/default.frag
         resources/shaders/default.vert
         resources/shaders/fullscreen.vert
@@ -121,6 +160,11 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
         resources/shaders/tonemap.frag
         resources/city/manhattan.bin
 )
+
+# Geographic water data is optional until the offline bake has run.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/city/water_mask.png")
+    qt6_add_resources(${PROJECT_NAME} "WaterMask" PREFIX "/" FILES resources/city/water_mask.png)
+endif()
 
 # GLEW: this provides support for Windows (including 64-bit)
 if (WIN32)
@@ -138,4 +182,17 @@ endif()
 # Set this flag to silence warnings on MacOS
 if (APPLE)
   set(CMAKE_CXX_FLAGS "-Wno-deprecated-volatile")
+endif()
+
+# Standalone CPU particle tests (no OpenGL context required at runtime).
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(particle_system_test tests/particle_system_test.cpp src/particles/ParticleSystem.cpp)
+    target_link_libraries(particle_system_test PRIVATE glm)
+    set_target_properties(particle_system_test PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+    add_test(NAME particle_system_cpu COMMAND particle_system_test)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/city/terrain_imagery.png")
+    qt6_add_resources(${PROJECT_NAME} "TerrainImagery" PREFIX "/" FILES resources/city/terrain_imagery.png)
 endif()

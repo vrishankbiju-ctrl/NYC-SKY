@@ -1,5 +1,6 @@
 #include "scenefilereader.h"
 #include "scenedata.h"
+#include "particles/ParticleConfigReader.h"
 
 #include "glm/gtc/type_ptr.hpp"
 
@@ -104,7 +105,7 @@ bool ScenefileReader::readJSON() {
     }
 
     QStringList requiredFields = {"globalData", "cameraData"};
-    QStringList optionalFields = {"name", "groups", "templateGroups"};
+    QStringList optionalFields = {"name", "groups", "templateGroups", "particleSystem"};
     // If other fields are present, raise an error
     QStringList allFields = requiredFields + optionalFields;
     for (auto &field : scenefile.keys()) {
@@ -113,6 +114,8 @@ bool ScenefileReader::readJSON() {
             return false;
         }
     }
+
+    if (!readParticleConfig(scenefile.value("particleSystem"), m_particleConfig)) return false;
 
     // Parse the global data
     if (!parseGlobalData(scenefile["globalData"].toObject())) {
@@ -808,7 +811,7 @@ bool ScenefileReader::parsePrimitive(const QJsonObject &prim, SceneNode *node) {
     QStringList requiredFields = {"type"};
     QStringList optionalFields = {
         "meshFile", "ambient", "diffuse", "specular", "reflective", "transparent", "shininess", "ior",
-        "blend", "textureFile", "textureU", "textureV", "bumpMapFile", "bumpMapU", "bumpMapV"};
+        "blend", "textureFile", "textureU", "textureV", "scrollU", "scrollV", "scroll2U", "scroll2V", "layerMix", "normalMapFile", "normalU", "normalV", "normalStrength", "normalScrollU", "normalScrollV", "normalScroll2U", "normalScroll2V", "normalLayerMix", "bumpMapFile", "bumpMapU", "bumpMapV"};
 
     QStringList allFields = requiredFields + optionalFields;
     for (auto field : prim.keys()) {
@@ -840,7 +843,13 @@ bool ScenefileReader::parsePrimitive(const QJsonObject &prim, SceneNode *node) {
     mat.cDiffuse.r = mat.cDiffuse.g = mat.cDiffuse.b = 1;
     node->primitives.push_back(primitive);
 
-    std::filesystem::path basepath = std::filesystem::path(file_name).parent_path().parent_path();
+    const auto sceneDir = std::filesystem::path(file_name).parent_path();
+    auto resolveAsset = [&](const std::filesystem::path& relative) {
+        if (relative.is_absolute()) return relative;
+        const auto local = sceneDir / relative;
+        if (std::filesystem::exists(local)) return local;
+        return sceneDir.parent_path() / relative;
+    };
     if (primType == "sphere")
         primitive->type = PrimitiveType::PRIMITIVE_SPHERE;
     else if (primType == "cube")
@@ -861,7 +870,7 @@ bool ScenefileReader::parsePrimitive(const QJsonObject &prim, SceneNode *node) {
         }
 
         std::filesystem::path relativePath(prim["meshFile"].toString().toStdString());
-        primitive->meshfile = (basepath / relativePath).string();
+        primitive->meshfile = resolveAsset(relativePath).string();
     }
     else {
         std::cout << "unknown primitive type \"" << primType << "\"" << std::endl;
@@ -1007,11 +1016,40 @@ bool ScenefileReader::parsePrimitive(const QJsonObject &prim, SceneNode *node) {
         }
         std::filesystem::path fileRelativePath(prim["textureFile"].toString().toStdString());
 
-        mat.textureMap.filename = (basepath / fileRelativePath).string();
+        mat.textureMap.filename = resolveAsset(fileRelativePath).string();
         mat.textureMap.repeatU = prim.contains("textureU") && prim["textureU"].isDouble() ? prim["textureU"].toDouble() : 1;
         mat.textureMap.repeatV = prim.contains("textureV") && prim["textureV"].isDouble() ? prim["textureV"].toDouble() : 1;
         mat.textureMap.isUsed = true;
     }
+
+    for (const auto &key : {QString("scrollU"), QString("scrollV"), QString("scroll2U"), QString("scroll2V"), QString("layerMix")}) {
+        if (prim.contains(key) && !prim[key].isDouble()) {
+            std::cerr << "Texture scroll speed must be numeric\n";
+            return false;
+        }
+    }
+    mat.textureScroll = glm::vec2(prim["scrollU"].toDouble(0), prim["scrollV"].toDouble(0));
+
+    mat.textureScroll2 = glm::vec2(prim["scroll2U"].toDouble(0), prim["scroll2V"].toDouble(0));
+    mat.textureLayerMix = prim["layerMix"].toDouble(0);
+
+    for (const auto& key : {QString("normalU"), QString("normalV"), QString("normalStrength"),
+                            QString("normalScrollU"), QString("normalScrollV"),
+                            QString("normalScroll2U"), QString("normalScroll2V"), QString("normalLayerMix")}) {
+        if (prim.contains(key) && !prim[key].isDouble()) return false;
+    }
+    if (prim.contains("normalMapFile")) {
+        if (!prim["normalMapFile"].isString()) return false;
+        mat.normalMap.filename = resolveAsset(std::filesystem::path(prim["normalMapFile"].toString().toStdString())).string();
+        mat.normalMap.repeatU = prim["normalU"].toDouble(1);
+        mat.normalMap.repeatV = prim["normalV"].toDouble(1);
+        if (mat.normalMap.repeatU <= 0 || mat.normalMap.repeatV <= 0) return false;
+        mat.normalMap.isUsed = true;
+    }
+    mat.normalStrength = prim["normalStrength"].toDouble(1);
+    mat.normalScroll = glm::vec2(prim["normalScrollU"].toDouble(0), prim["normalScrollV"].toDouble(0));
+    mat.normalScroll2 = glm::vec2(prim["normalScroll2U"].toDouble(0), prim["normalScroll2V"].toDouble(0));
+    mat.normalLayerMix = prim["normalLayerMix"].toDouble(0);
 
     if (prim.contains("bumpMapFile")) {
         if (!prim["bumpMapFile"].isString()) {
@@ -1020,7 +1058,7 @@ bool ScenefileReader::parsePrimitive(const QJsonObject &prim, SceneNode *node) {
         }
         std::filesystem::path fileRelativePath(prim["bumpMapFile"].toString().toStdString());
 
-        mat.bumpMap.filename = (basepath / fileRelativePath).string();
+        mat.bumpMap.filename = resolveAsset(fileRelativePath).string();
         mat.bumpMap.repeatU = prim.contains("bumpMapU") && prim["bumpMapU"].isDouble() ? prim["bumpMapU"].toDouble() : 1;
         mat.bumpMap.repeatV = prim.contains("bumpMapV") && prim["bumpMapV"].isDouble() ? prim["bumpMapV"].toDouble() : 1;
         mat.bumpMap.isUsed = true;

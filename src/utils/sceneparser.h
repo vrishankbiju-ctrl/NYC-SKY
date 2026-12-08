@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scenedata.h"
+#include "particles/ParticleSystem.h"
 #include <vector>
 #include <string>
 
@@ -14,6 +15,7 @@ struct RenderShapeData {
 struct RenderData {
     SceneGlobalData globalData;
     SceneCameraData cameraData;
+    ParticleConfig particleConfig;
 
     std::vector<SceneLightData> lights;
     std::vector<RenderShapeData> shapes;

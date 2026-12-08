@@ -1,0 +1,55 @@
+{
+  "name": "05_snow_wind",
+  "globalData": {
+    "ambientCoeff": 0.6,
+    "diffuseCoeff": 0.6,
+    "specularCoeff": 0.3
+  },
+  "cameraData": {
+    "position": [
+      0,
+      8,
+      30
+    ],
+    "look": [
+      0,
+      0,
+      -1
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "heightAngle": 55
+  },
+  "groups": [
+    {
+      "lights": [
+        {
+          "type": "directional",
+          "color": [
+            1,
+            1,
+            1
+          ],
+          "direction": [
+            -1,
+            -2,
+            -1
+          ]
+        }
+      ]
+    }
+  ],
+  "particleSystem": {
+    "snow": true,
+    "snowRate": 500,
+    "wind": 2,
+    "snowExtent": [
+      12,
+      15,
+      8
+    ]
+  }
+}

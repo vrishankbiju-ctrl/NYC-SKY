@@ -4,15 +4,51 @@
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <iostream>
+#include <algorithm>
+#include <map>
+#include <cmath>
+#include <QFocusEvent>
 #include "settings.h"
 #include "postprocess/bloom.h"
 #include "postprocess/colorgrading.h"
 #include "postprocess/tonemap.h"
-
-static const float NEAR_PLANE = 2.f;
+#include <glm/gtc/matrix_transform.hpp>
+static const float NEAR_PLANE = 1.f;
 static const float FAR_PLANE = 40000.f;
 static const float MOVE_SPEED = 300.f;
 static const float BOOST = 4.f;
+
+// Use actual building footprints, not a rectangular land approximation.
+static bool insideRing(glm::vec2 p, const std::vector<glm::vec2>& ring) {
+    bool inside=false;
+    if (ring.size()<3) return false;
+    for (size_t i=0,j=ring.size()-1;i<ring.size();j=i++) {
+        const auto a=ring[i], b=ring[j];
+        if ((a.y>p.y)!=(b.y>p.y) && p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)
+            inside=!inside;
+    }
+    return inside;
+}
+static std::vector<glm::vec3> cityFireworkSites(const City& city) {
+    std::map<std::pair<int,int>,glm::vec3> cells;
+    const auto& buildings=city.buildings(); const auto& boxes=city.boxes();
+    for (size_t i=0;i<buildings.size() && i<boxes.size();++i) {
+        const auto& b=buildings[i]; const auto& box=boxes[i];
+        const auto p=box.center;
+        if (b.borough!=1 || !std::isfinite(p.x) || !std::isfinite(p.y) ||
+            !std::isfinite(box.roofY) || !insideRing(p,b.footprint)) continue;
+        bool hole=false;
+        for (const auto& ring:b.holes) if (insideRing(p,ring)) {hole=true;break;}
+        if (hole) continue;
+        auto key=std::make_pair(int(std::floor(p.x/750.f)),int(std::floor(p.y/750.f)));
+        auto it=cells.find(key);
+        glm::vec3 site(p.x,box.roofY+5.f,p.y);
+        if (it==cells.end() || site.y>it->second.y) cells[key]=site;
+    }
+    std::vector<glm::vec3> sites;
+    for (const auto& entry:cells) sites.push_back(entry.second);
+    return sites;
+}
 
 static SceneCameraData cameraAcrossEastRiver() {
     glm::vec3 pos = glm::vec3(300.f, 140.f, 3300.f);
@@ -28,6 +64,8 @@ static SceneCameraData cameraAcrossEastRiver() {
     return camera;
 }
 
+
+
 // ================== Rendering the Scene!
 
 Realtime::Realtime(QWidget *parent)
@@ -41,9 +79,9 @@ Realtime::Realtime(QWidget *parent)
     m_keyMap[Qt::Key_A]       = false;
     m_keyMap[Qt::Key_S]       = false;
     m_keyMap[Qt::Key_D]       = false;
-    m_keyMap[Qt::Key_Q]       = false;
+    m_keyMap[Qt::Key_Control] = false;
     m_keyMap[Qt::Key_Space]   = false;
-    m_keyMap[Qt::Key_Shift]   = false;
+    m_keyMap[Qt::Key_Shift] = false;
 
     // If you must use this function, do not edit anything above this
 }
@@ -53,9 +91,15 @@ void Realtime::finish() {
     this->makeCurrent();
 
     // Students: anything requiring OpenGL calls when the program exits should be done here
+    m_terrain.destroy();
     m_sky.destroy();
     m_city.destroy();
     m_cityShader.destroy();
+    m_particleRenderer.destroy();
+    m_textureRenderer.destroy();
+    m_instanceRenderer.destroy();
+    m_phongShader.destroy();
+    m_glReady = false;
     m_postProcessor.destroy();
 
     this->doneCurrent();
@@ -80,62 +124,192 @@ void Realtime::initializeGL() {
     glEnable(GL_DEPTH_TEST);
     // Tells OpenGL to only draw the front face
     glEnable(GL_CULL_FACE);
-    // Tells OpenGL how big the screen is
+    m_benchmark.cancel();
+    m_devicePixelRatio = devicePixelRatioF();
     glViewport(0, 0, size().width() * m_devicePixelRatio, size().height() * m_devicePixelRatio);
 
-    // Students: anything requiring OpenGL calls when the program starts should be done here
+    // Initialize the shared HDR targets and geometry renderers.
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
+    //compiles link vertex/frag
+    m_phongShader.initialize();
+    m_particleRenderer.initialize();
+    m_glReady = true;
     m_postProcessor.init(size().width() * m_devicePixelRatio, size().height() * m_devicePixelRatio);
     addBloomPasses(m_postProcessor);
     addTonemapPass(m_postProcessor);
     addColorGradingPass(m_postProcessor);
-
     m_sky.init();
-
     m_cityShader.load(":/resources/shaders/city.vert", ":/resources/shaders/city.frag");
     m_city.load(":/resources/city/manhattan.bin");
+    m_terrain.init();
 
-    m_camera.setAspectRatio(float(size().width()) / float(size().height()));
-    m_camera.setData(cameraAcrossEastRiver());
-    m_camera.setClipPlanes(NEAR_PLANE, FAR_PLANE);
+    m_instanceRenderer.rebuildMeshes(4, 16);
+    m_instancesDirty = true;
+
+    m_camera.setAspectRatio(float(std::max(1,size().width())) / float(std::max(1,size().height())));
+    showCity();
 }
 
 void Realtime::paintGL() {
-    // Students: anything requiring OpenGL calls every frame should be done here
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
+    glDisable(GL_BLEND);
+    if (!m_glReady || !m_sceneLoaded) {
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        return;
+    }
+    if (m_texturesDirty) {
+        m_textureRenderer.rebuild(m_renderData);
+        m_texturesDirty = false;
+        m_instancesDirty = true;
+    }
+    if (m_instancesDirty) {
+        m_instanceRenderer.rebuild(m_renderData, m_textureRenderer.textures(), m_textureRenderer.count());
+        m_instancesDirty = false;
+    }
     GLint outputFbo;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &outputFbo);
-
+    m_benchmark.beginFrame();
+    if(m_cityMode && m_reflectionsEnabled && m_terrain.reflection() && m_camera.getPos().y>0.f) {
+        m_terrain.beginReflection();
+        m_cityShader.use();
+        m_cityShader.setInt("reflectionPass",1);
+        m_cityShader.setMat4("view_matrix",m_camera.getViewMatrix()*glm::scale(glm::mat4(1.f),glm::vec3(1,-1,1)));
+        m_cityShader.setMat4("proj_matrix",m_camera.getProjMatrix());
+        m_cityShader.setFloat("lit_fraction",settings.windowLitFraction);
+        m_cityShader.setFloat("window_brightness",settings.windowBrightness);
+        m_cityShader.setFloat("snow_cover",m_snowCover);
+        glFrontFace(GL_CW); m_city.draw(false); glFrontFace(GL_CCW);
+        m_cityShader.unuse(); m_terrain.endReflection();
+    }
     m_postProcessor.beginScene();
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    m_sky.draw(m_camera);
-    drawCity();
-
+    if (m_cityMode) {
+        m_sky.draw(m_camera);
+        drawCity();
+        m_terrain.draw(m_camera,m_snowCover);
+    }
+    m_phongShader.bind();
+    m_phongShader.setFrame(m_camera, m_renderData, m_cityMode ? NEAR_PLANE : 0.1f, m_cityMode ? FAR_PLANE : 1000.f);
+    m_phongShader.setInstancing(m_enableInstancing);
+    m_textureRenderer.prepare(m_phongShader);
+    m_textureRenderer.setReflection(m_cityMode && m_reflectionsEnabled && m_camera.getPos().y>0.f ? m_terrain.reflection():0);
+    if (m_enableInstancing) m_instanceRenderer.render();
+    m_textureRenderer.render(m_renderData, m_instanceRenderer, m_phongShader, m_enableInstancing);
+    m_phongShader.unbind();
+    if (m_showParticles) m_particleRenderer.render(m_particles, m_camera, m_cityMode ? NEAR_PLANE : 0.1f, m_cityMode ? FAR_PLANE : 1000.f);
+    if (m_cityMode && m_showParticles) m_particleRenderer.renderCityWeather(m_particles,m_camera,m_weatherTime,m_terrain.heightTexture());
     m_postProcessor.present(outputFbo);
+    m_benchmark.endFrame(m_enableInstancing);
 }
 
 void Realtime::drawCity() {
     m_cityShader.use();
+    m_cityShader.setInt("reflectionPass",0);
     m_cityShader.setMat4("view_matrix", m_camera.getViewMatrix());
     m_cityShader.setMat4("proj_matrix", m_camera.getProjMatrix());
+    m_cityShader.setFloat("snow_cover",m_snowCover);
     m_cityShader.setFloat("lit_fraction", settings.windowLitFraction);
     m_cityShader.setFloat("window_brightness", settings.windowBrightness);
     m_city.draw(settings.cityExactOutlines);
     m_cityShader.unuse();
 }
 
+void Realtime::showCity() {
+    m_cityMode = true;
+    m_renderData = RenderData{};
+    m_renderData.globalData.ka = .45f;
+    m_renderData.globalData.kd = .45f;
+    m_renderData.globalData.ks = .7f;
+    SceneLightData moon{};
+    moon.type = LightType::LIGHT_DIRECTIONAL;
+    moon.dir = glm::vec4(.35f,-.8f,-.5f,0.f);
+    moon.color = glm::vec4(.35f,.45f,.65f,1.f);
+    m_renderData.lights.push_back(moon);
+    // Flat land base. A geographic water mask restricts the water surface above it.
+    ScenePrimitive land{}; land.type=PrimitiveType::PRIMITIVE_CUBE;
+    land.material.clear();
+    land.material.cAmbient=glm::vec4(.10f,.12f,.11f,1.f);
+    land.material.cDiffuse=glm::vec4(.14f,.16f,.14f,1.f);
+    if(!m_terrain.ready()) m_renderData.shapes.push_back({land,glm::translate(glm::mat4(1.f),glm::vec3(5000.f,-1.4f,0.f))*glm::scale(glm::mat4(1.f),glm::vec3(26000.f,2.f,16000.f))});
+    // Water is visible only where the baked mask identifies a waterbody.
+    ScenePrimitive water{};
+    water.type = PrimitiveType::PRIMITIVE_CUBE;
+    auto& mat = water.material;
+    mat.clear();
+    mat.cAmbient = glm::vec4(.045f,.065f,.11f,1.f);
+    mat.cDiffuse = glm::vec4(.09f,.14f,.21f,1.f);
+    mat.cSpecular = glm::vec4(.65f,.75f,.95f,1.f);
+    mat.shininess = 48.f;
+    mat.textureMap.isUsed = true;
+    mat.textureMap.filename = ":/scenefiles/textures/scroll_water.png";
+    mat.textureMap.repeatU = 180.f; mat.textureMap.repeatV = 180.f;
+    mat.blend = .12f; mat.textureScroll = {.035f,.015f};
+    mat.textureScroll2 = {-.02f,.028f}; mat.textureLayerMix = .5f;
+    mat.normalMap.isUsed = true;
+    mat.normalMap.filename = ":/scenefiles/textures/normal_ripples.png";
+    mat.normalMap.repeatU = 180.f; mat.normalMap.repeatV = 180.f;
+    mat.normalScroll = {.04f,.018f}; mat.normalScroll2 = {-.025f,.03f};
+    mat.normalLayerMix = .5f; mat.normalStrength = .65f;
+    m_renderData.shapes.push_back({water, glm::translate(glm::mat4(1.f),glm::vec3(5000.f,-1.f,0.f)) * glm::scale(glm::mat4(1.f),glm::vec3(26000.f,2.f,16000.f))});
+    auto& cfg = m_renderData.particleConfig;
+    cfg.capacity = 1500; cfg.burstCount = 250;
+    cfg.cityFireworks = true;
+    cfg.fireworkSites = cityFireworkSites(m_city);
+    std::cout << "City firework launch sites: " << cfg.fireworkSites.size() << std::endl;
+    cfg.launchSpeed = 180.f; cfg.rocketLifetime = 2.5f;
+    cfg.gravity = 14.f; cfg.sparkSpeed = 55.f; cfg.sparkLifetime = 3.f;
+    cfg.fireworkSizeScale = 35.f; cfg.fireworkBrightness = 5.f;
+    cfg.snowSizeScale = 3.f; cfg.snowRate = 0.f; cfg.snowSpeed = 4.f; cfg.snowExtent = {120.f,85.f,120.f};
+    cfg.rainRate = 0.f; cfg.rainSpeed = 32.f; cfg.rainExtent = {120.f,85.f,120.f};
+    cfg.rainWidth = .12f; cfg.rainLength = 3.f;
+    m_camera.setData(cameraAcrossEastRiver());
+    m_camera.setClipPlanes(NEAR_PLANE,FAR_PLANE);
+    m_weatherTime=0.f;
+    m_snowCover=0.f;
+    m_particles.reset(cfg);
+    m_textureRenderer.resetTime(); m_showParticles = true;
+    m_sceneLoaded = true; m_texturesDirty = m_instancesDirty = true;
+    m_benchmark.cancel(); update();
+}
+
 void Realtime::resizeGL(int w, int h) {
-    // Tells OpenGL how big the screen is
+    m_benchmark.cancel();
+    m_devicePixelRatio = devicePixelRatioF();
     glViewport(0, 0, size().width() * m_devicePixelRatio, size().height() * m_devicePixelRatio);
 
-    // Students: anything requiring OpenGL calls when the program starts should be done here
+    // Resize the shared HDR targets.
     m_postProcessor.resize(size().width() * m_devicePixelRatio, size().height() * m_devicePixelRatio);
-    m_camera.setAspectRatio(float(w) / float(h));
+    m_camera.setAspectRatio(float(std::max(1,w)) / float(std::max(1,h)));
+}
+
+bool Realtime::loadTestScene(const std::string& path) {
+    RenderData data{};
+    if (!SceneParser::parse(path, data)) {
+        std::cout << "Failed to parse scene: " << path << std::endl;
+        return false;
+    }
+
+    m_cityMode = false;
+    m_camera.setClipPlanes(0.1f, 1000.f);
+    m_renderData = std::move(data);
+    m_particles.reset(m_renderData.particleConfig);
+    m_showParticles = true;
+    m_texturesDirty = m_instancesDirty = true;
+    m_textureRenderer.resetTime();
+    m_benchmark.cancel();
+    m_sceneLoaded = true;
+    m_camera.setData(m_renderData.cameraData);
+
+    update();
+    return true;
 }
 
 void Realtime::settingsChanged() {
-    if (!isValid()) return;
+    m_benchmark.cancel();
+    if (!m_glReady || !isValid()) return;
 
     update(); // asks for a PaintGL() call to occur
 }
@@ -143,15 +317,85 @@ void Realtime::settingsChanged() {
 // ================== Camera Movement!
 
 void Realtime::keyPressEvent(QKeyEvent *event) {
-    m_keyMap[Qt::Key(event->key())] = true;
+    if (event->isAutoRepeat()) return;
+    const Qt::Key key = static_cast<Qt::Key>(event->key());
+    // Independent precipitation intensity presets (emitters stay enabled/disabled).
+    if(key==Qt::Key_V){m_reflectionsEnabled=!m_reflectionsEnabled;update();event->accept();return;}
+    if (key == Qt::Key_C) { showCity(); event->accept(); return; }
+    if (m_sceneLoaded && key >= Qt::Key_1 && key <= Qt::Key_8) {
+        const float levels[] = {0.f, .1f, .5f, 1.f};
+        const int index = static_cast<int>(key) - static_cast<int>(Qt::Key_1);
+        if (index < 4) m_particles.setRainIntensity(levels[index]);
+        else m_particles.setSnowIntensity(levels[index - 4]);
+        const auto& config = m_particles.config();
+        std::cout << "Rain intensity: " << config.rainIntensity
+                  << "; snow intensity: " << config.snowIntensity
+                  << (m_cityMode ? " (GPU weather)" : " (CPU weather)") << std::endl;
+        m_benchmark.cancel(); update(); event->accept(); return;
+    }
+    if (m_sceneLoaded && (key == Qt::Key_F || key == Qt::Key_Y || key == Qt::Key_N || key == Qt::Key_G || key == Qt::Key_H || key == Qt::Key_J || key == Qt::Key_K || key == Qt::Key_L)) {
+        if (key == Qt::Key_F && (!m_cityMode || !event->isAutoRepeat())) m_particles.launch();
+        if (key == Qt::Key_Y) m_particles.toggleRain();
+        if (key == Qt::Key_N) m_particles.toggleSnow();
+        if (key == Qt::Key_G && !event->isAutoRepeat()) m_particles.toggleFireworks();
+        if (key == Qt::Key_H) m_particles.togglePaused();
+        if (key == Qt::Key_J) {
+            m_weatherTime=0.f;
+            m_snowCover=0.f;
+            m_particles.reset(m_renderData.particleConfig);
+        }
+        if (key == Qt::Key_K) m_showParticles = !m_showParticles;
+        if (key == Qt::Key_L) std::cout << "Active CPU particles: " << m_particles.particles().size() << (m_cityMode ? " (city rain and snow generated on GPU)" : "") << std::endl;
+        m_benchmark.cancel(); update(); event->accept(); return;
+    }
+    if (key == Qt::Key_P || key == Qt::Key_R || key == Qt::Key_T || key == Qt::Key_M) {
+        if (key == Qt::Key_P) m_textureRenderer.togglePaused();
+        if (key == Qt::Key_R) m_textureRenderer.resetTime();
+        if (key == Qt::Key_T) m_textureRenderer.toggleEnabled();
+        if (key == Qt::Key_M) m_textureRenderer.toggleNormals();
+        m_benchmark.cancel();
+        update();
+        event->accept();
+        return;
+    }
+    if (key == Qt::Key_I) {
+        m_enableInstancing = !m_enableInstancing;
+        m_benchmark.cancel();
+        std::cout << "Instancing " << (m_enableInstancing ? "ON" : "OFF") << std::endl;
+        update();
+        event->accept();
+        return;
+    }
+    if (key == Qt::Key_B && m_sceneLoaded) {
+        m_benchmark.start();
+        update();
+        event->accept();
+        return;
+    }
+    auto it = m_keyMap.find(key);
+    if (it != m_keyMap.end()) {
+        it->second = true;
+        event->accept();
+    } else {
+        QOpenGLWidget::keyPressEvent(event);
+    }
 }
 
 void Realtime::keyReleaseEvent(QKeyEvent *event) {
-    m_keyMap[Qt::Key(event->key())] = false;
+    if (event->isAutoRepeat()) return;
+    const Qt::Key key = static_cast<Qt::Key>(event->key());
+    auto it = m_keyMap.find(key);
+    if (it != m_keyMap.end()) {
+        it->second = false;
+        event->accept();
+    } else {
+        QOpenGLWidget::keyReleaseEvent(event);
+    }
 }
 
 void Realtime::mousePressEvent(QMouseEvent *event) {
     if (event->buttons().testFlag(Qt::LeftButton)) {
+        setFocus(Qt::MouseFocusReason);
         m_mouseDown = true;
         m_prev_mouse_pos = glm::vec2(event->position().x(), event->position().y());
     }
@@ -185,17 +429,30 @@ float Realtime::keyAxis(Qt::Key positive, Qt::Key negative) {
     return m_keyMap[positive] ? 1.f : -1.f;
 }
 
+void Realtime::focusOutEvent(QFocusEvent *event) {
+    for (auto& [key, pressed] : m_keyMap) pressed = false;
+    m_mouseDown = false;
+    QOpenGLWidget::focusOutEvent(event);
+}
+
 void Realtime::timerEvent(QTimerEvent *event) {
+    if (event->timerId() != m_timer) { QOpenGLWidget::timerEvent(event); return; }
     int elapsedms   = m_elapsedTimer.elapsed();
     float deltaTime = elapsedms * 0.001f;
     m_elapsedTimer.restart();
+    if (m_sceneLoaded) {
+        m_textureRenderer.update(deltaTime);
+        if (m_cityMode && !m_particles.paused()) { m_weatherTime += std::min(deltaTime,.1f); const auto& cfg=m_particles.config(); m_snowCover=std::clamp(m_snowCover+deltaTime*(cfg.snow?.025f*cfg.snowIntensity:-.004f),0.f,1.f); }
+        m_particles.update(deltaTime);
+    }
 
     // Use deltaTime and m_keyMap here to move around
-    float speed = m_keyMap[Qt::Key_Q] ? MOVE_SPEED * BOOST : MOVE_SPEED;
+    const float speed = (m_cityMode ? MOVE_SPEED : 5.f) * (m_keyMap[Qt::Key_Shift] ? BOOST : 1.f);
     float forward = keyAxis(Qt::Key_W, Qt::Key_S);
     float right = keyAxis(Qt::Key_D, Qt::Key_A);
-    float up = keyAxis(Qt::Key_Space, Qt::Key_Shift);
+    float up = keyAxis(Qt::Key_Space, Qt::Key_Control);
     m_camera.move(forward, right, up, speed * deltaTime);
+    if(m_cityMode && m_terrain.ready()){auto p=m_camera.getPos();float minY=m_terrain.ground(p.x,p.z)+5.f;if(p.y<minY)m_camera.move(0,0,1,minY-p.y); }
 
     update(); // asks for a PaintGL() call to occur
 }
@@ -245,13 +502,17 @@ void Realtime::saveViewportImage(std::string filePath) {
 
     // Read pixels from framebuffer
     std::vector<unsigned char> pixels(fixedWidth * fixedHeight * 3);
+    GLint packAlignment;
+    glGetIntegerv(GL_PACK_ALIGNMENT, &packAlignment);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, fixedWidth, fixedHeight, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, packAlignment);
 
     // Unbind the framebuffer to return to default rendering to the screen
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     // Convert to QImage
-    QImage image(pixels.data(), fixedWidth, fixedHeight, QImage::Format_RGB888);
+    QImage image(pixels.data(), fixedWidth, fixedHeight, fixedWidth * 3, QImage::Format_RGB888);
     QImage flippedImage = image.mirrored(); // Flip the image vertically
 
     // Save to file using Qt

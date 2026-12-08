@@ -1,0 +1,8 @@
+{
+  "elevation": "USGS/user GeoTIFF with NYC building fallback",
+  "roads": "procedural grid approximation",
+  "parks": "approximate Central Park polygon",
+  "imagery": false,
+  "vertical_offset_m": 0,
+  "osm_attribution": null
+}

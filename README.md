@@ -12,7 +12,9 @@ cmake --build build -j8
 ./build/nyc_sky
 ```
 
-Test scenes are in `scenefiles/`.
+On Windows, open `CMakeLists.txt` in Qt Creator using your Qt 6 MinGW kit, run **Build → Run CMake**, then build and run. GLEW and GLM are also required by the existing project.
+
+Manhattan is the default scene. Test scenes remain in `scenefiles/` for development; the Project 6 test-scene loading button has been removed. See the geographic asset setup below before building.
 
 ## Shared base
 
@@ -41,3 +43,97 @@ The scene and scratch targets are `RGBA16F` and the scene shader does not clamp.
 ### Known limitation
 
 The bloom combine step adds glow onto `scene`, so a pass placed before bloom is overwritten. Bloom has to stay first until that is changed.
+
+## Project 6 integration (updated Manhattan base)
+
+Startup is the new Manhattan view, with the original city meshes, window shader,
+procedural sky, camera, bloom, exponential tone map and color grading. The
+Project 6 surface and particle renderers draw into the same HDR framebuffer.
+Water uses a geographic shoreline mask, dual-layer scrolling color textures and
+animated normal maps. Textures and normal maps are bundled Qt resources.
+The original city meshes remain batched; the independent primitive renderer
+retains instanced draws for repeated untextured primitives in JSON test scenes.
+The city is not converted into instances. Textured/mirrored primitives are drawn
+individually. Original Project 6 texture/normal mapping is cube-only.
+
+### Controls (click viewport for keyboard focus)
+- WASD, Space, Ctrl, mouse drag: move and look. Shift: 4x speed.
+- C / Return to Manhattan button: reset Manhattan view and effects.
+- I: toggle primitive instancing; B: benchmark whole rendered frame (not city-only).
+- T: color texture, M: normal map, P: pause scrolling, R: reset scrolling time.
+- F: single firework, G: automatic fireworks, Y: rain, N: snow.
+- 1-4: rain 0/10/50/100%; 5-8: snow 0/10/50/100% (enable emitters first).
+- H: pause particles, J: reset particles and snow accumulation, K: hide/show, L: CPU particle count.
+- V: toggle planar water reflections.
+
+Manhattan rain and snow are generated on the GPU across world-space cells.
+Depth testing provides visual occlusion, but particles do not collide with
+individual roofs. Fireworks launch from staggered rooftop sites across the city.
+Effects start off.
+
+### Build and verification
+Open this project's CMakeLists.txt in Qt Creator, configure a fresh Qt 6 build
+and run. Existing Qt/GLEW/GLM dependencies are retained. CPU particle tests:
+`ctest --test-dir <build-dir> --output-on-failure` after building.
+Development test assets remain in `scenefiles/`, including the `instancing`,
+`scrolling`, `normal_mapping`, and `particles` folders; they are no longer
+selectable through the removed test-scene button.
+CPU particle tests passed in the integration environment. Full application
+configuration was blocked by missing Qt 6 SDK, so GPU output is not verified.
+
+## City weather and geographic water update
+
+Manhattan snow (N, 5–8 for intensity) is generated analytically in GLSL 330. Two instanced draws use stable world-grid seeds: 5,184 nearby slots and 49,152 city slots. The city layer fades by distance and rejects off-screen particles in the vertex shader. Far flakes are deliberately oversized for visibility; no distant haze or rooftop collision is implemented. Nearby weather tiles are selected around the camera but their horizontal positions remain world anchored. City snow requires no CPU particle records, sorting or per-frame instance uploads. Rain now uses the same GPU world-grid renderer with independent seeds, intensity, faster descent and velocity-oriented streaks. Both CPU precipitation rates are zero in Manhattan mode; fireworks retain the 1,500 CPU particle cap. Each enabled weather effect submits 54,336 GPU slots at maximum density. The original JSON test scenes retain their CPU particle behavior. H pauses and J resets the weather clock. L prints CPU count only. Actual GPU performance needs profiling on the target machine.
+
+Water uses a geographic raster mask rather than an unbounded surface. The mask is **not included** because the data service was unreachable in the build environment. Without it, land is rendered and the water surface is skipped. Generate the mask from the official NYC hydrography service before building:
+
+```
+py -m pip install pillow
+py tools/bake_water_mask.py
+```
+
+On macOS/Linux, use `python3` in place of `py`. Reconfigure CMake and rebuild so `resources/city/water_mask.png` is embedded. Alternatively copy that file beside the running executable (no rebuild for mask updates). The baker can use a downloaded WGS84 water-only GeoJSON FeatureCollection via `--geojson path/to/water.geojson`. It shares `bake_footprints.to_world`, preserves polygon holes, and creates a roughly 3.2 m/pixel mask. NYC dataset coverage, particularly the New Jersey boundary, needs visual verification; the city renderer contains only Manhattan buildings. The ground now uses the terrain elevation mesh described below. The mask projection is fixed to the plane extents x=[-8000,18000], z=[-8000,8000]. Do not change these without updating both the baker and shader. No invented shoreline is bundled.
+
+Validation: existing standalone CPU particle tests passed; Python syntax and synthetic polygon/hole rasterization passed. Full Qt/OpenGL build, shader compilation, actual hydrography download, and GPU frame timing were not verified in this environment.
+
+Python is only needed by the person who generates the water mask once; commit resources/city/water_mask.png and everyone else can build/run without Python.
+
+### Citywide fireworks
+In Manhattan mode, G toggles staggered automatic launches; F requests one launch (subject to the same cooldown and budget). One validated building rooftop per occupied 750 m grid cell is selected from the existing Manhattan dataset, preferring the highest roof. Sites are shuffled and cycled without immediate repetition. Launches are separated by 0.8–1.8 simulation seconds, at most six active rocket/burst lifetimes, 250 sparks each, and 1,500 total CPU particles. H pauses and J resets the scheduler. No water-mask asset is required for site selection. Test-scene fireworks retain the original emitter and timing. No rooftop collision simulation or GPU profiling is included.
+
+## Terrain and geographic details
+
+The application now loads a 521 × 321 world-aligned height grid (50 m sample spacing) and a land-cover atlas. The included grid is an inverse-distance interpolation of NYC building-footprint ground elevations, not a downloaded USGS DEM. Coverage outside the footprint data tapers to zero. Heights are in the same world coordinate frame as the building bake. Existing absolute roof heights and rooftop firework locations are preserved; walls already extend to sea level, so terrain intersects them as foundations. Ground elevations may differ locally from the terrain grid.
+
+Copy your existing `resources/city/water_mask.png` into this project before running CMake. The archive does not contain the mask that you generated on your computer. If needed, copy it next to the executable or rerun `py tools/bake_water_mask.py`. No Python is required for the included terrain assets.
+
+### Optional geographic upgrade
+
+The bundled elevation grid is sufficient to run the project. For real USGS 3DEP bare-earth elevation, install dependencies once and run from the project root (Windows):
+
+```cmd
+py -m pip install numpy scipy pillow rasterio
+py tools/bake_terrain.py --download-dem
+```
+
+The USGS download was successful on the developer's Windows machine (521 × 321 samples, approximately 0.05–131.59 m). Preserve the generated `resources/city/elevation.bin` when applying source patches. On macOS/Linux use `python3` instead of `py`. For a local georeferenced DEM:
+
+```cmd
+py tools/bake_terrain.py --dem path/to/elevation.tif
+```
+
+DEM values must be in meters. The vertical datum may need calibration using `--vertical-offset METERS`. USGS source: https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer. Reconfigure CMake and rebuild after baking. Commit generated assets if appropriate so other team members do not need Python.
+
+
+
+### Rendering features
+
+- Terrain: static 1 km chunks, frustum culling and 50/100/200 m mesh LOD with matching chunk borders. Coastal chunks use full resolution. Shoreline elevations are smoothed near water, an opaque backing plane covers gaps, and land/water shaders use consistent mask sampling. Camera clearance is 5 m and the near plane is 1 m.
+- Ground: world-space tiled concrete pavement with albedo and normal mapping, retaining grass in park regions. Geographic road shading and the procedural street grid are disabled.
+- Vegetation: one low-poly tree mesh, instanced in park regions; placement is procedural and does not represent individual real trees.
+- Reflection: 1024 × 512 HDR planar reflection of batched box buildings, distorted with water normals and Fresnel weighting. **V** toggles reflections for performance comparisons. The mirrored pass reverses face winding and clips below-water geometry. Reflection does not include particles, terrain, trees, sky or exact footprint meshes.
+- Snow cover: gradually increases while snow is enabled and melts when off; applies to roofs, terrain and tree upper faces. **N** toggles snow, **5–8** controls intensity, **J** resets particles and snow accumulation. GPU rain/snow use a terrain height texture for their lower boundary, not roof collision.
+
+
+
+

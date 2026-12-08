@@ -24,7 +24,7 @@ static void setCombineUniforms(const Shader &shader, int run) {
 }
 
 void addBloomPasses(PostProcessor &postProcessor) {
-    postProcessor.addPass(":/resources/shaders/bloom_bright.frag", bloomRunCount, setBrightUniforms, true);
+    postProcessor.addPass(":/resources/shaders/bloom_bright.frag", bloomRunCount, setBrightUniforms);
     postProcessor.addPass(":/resources/shaders/bloom_blur.frag", blurRunCount, setBlurUniforms);
     postProcessor.addPass(":/resources/shaders/bloom_combine.frag", bloomRunCount, setCombineUniforms);
 }

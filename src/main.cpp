@@ -6,16 +6,18 @@
 #include <QSettings>
 
 int main(int argc, char *argv[]) {
-    QApplication a(argc, argv);
 
-    QCoreApplication::setApplicationName("NYC SKY");
-    QCoreApplication::setOrganizationName("CS 1230");
-    QCoreApplication::setApplicationVersion(QT_VERSION_STR);
+
 
     QSurfaceFormat fmt;
     fmt.setVersion(4, 1);
     fmt.setProfile(QSurfaceFormat::CoreProfile);
+    fmt.setDepthBufferSize(24);
     QSurfaceFormat::setDefaultFormat(fmt);
+    QApplication a(argc, argv);
+    QCoreApplication::setApplicationName("NYC SKY");
+    QCoreApplication::setOrganizationName("CS 1230");
+    QCoreApplication::setApplicationVersion(QT_VERSION_STR);
 
     MainWindow w;
     w.initialize();

@@ -66,6 +66,7 @@ bool SceneParser::parse(std::string filepath, RenderData &renderData) {
 
     renderData.globalData = fileReader.getGlobalData();
     renderData.cameraData = fileReader.getCameraData();
+    renderData.particleConfig = fileReader.getParticleConfig();
 
     renderData.shapes.clear();
     renderData.lights.clear();
