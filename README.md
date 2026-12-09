@@ -1,10 +1,12 @@
-# NYC-SKY
+# NYC SKY
 
-CSCI 1230 final project: the New York City skyline at night, seen from across the East River.
+CSCI 1230 final project: Manhattan at night, seen from across the East River. The city is built from real New York City data, lit by procedural windows, and wrapped in fog, weather, water reflections and a post-processing chain.
 
-## Build
+Team: Anthony (city, roads, sky, post-processing), Vrishank (fog, depth of field, camera paths), Luke (terrain, water, weather, instancing).
 
-Qt 6, CMake 3.16+. Open `CMakeLists.txt` in Qt Creator, or:
+## Build and run
+
+Requires Qt 6 and CMake 3.16 or newer. GLEW and GLM are included in the repository.
 
 ```
 cmake -S . -B build -DCMAKE_PREFIX_PATH=<path to Qt>/macos
@@ -12,128 +14,136 @@ cmake --build build -j8
 ./build/nyc_sky
 ```
 
-On Windows, open `CMakeLists.txt` in Qt Creator using your Qt 6 MinGW kit, run **Build → Run CMake**, then build and run. GLEW and GLM are also required by the existing project.
+Or open `CMakeLists.txt` in Qt Creator, pick a Qt 6 kit, and run. On Windows use the Qt 6 MinGW kit.
 
-Manhattan is the default scene. Test scenes remain in `scenefiles/` for development; the Project 6 test-scene loading button has been removed. See the geographic asset setup below before building.
+All data the renderer needs is already in `resources/city/`. Python is only needed to regenerate it (see [Regenerating the data](#regenerating-the-data)).
 
-## Shared base
+## Controls
 
-The base is Anthony's Project 6 (Project 5 realtime renderer plus a post-processing pipeline). These are the parts everyone builds on.
+Click the viewport first to give it keyboard focus.
 
-### Post-processing passes
+| Input | Action |
+| :-- | :-- |
+| `W` `A` `S` `D` | Move |
+| `Space` / `Shift` | Up / down |
+| Hold `Q` | Move 4x faster |
+| Mouse drag | Look around |
 
-Add a pass with `PostProcessor::addPass(fragPath, runCount, setUniforms)`; see `src/postprocess/bloom.cpp` for an example. Passes run in the order they are added, and a run count of 0 skips the pass. Every pass shader uses `fullscreen.vert` and can read:
+Everything else is in the sidebar on the left. The frame rate is shown above the viewport.
+
+| Sidebar section | What it controls |
+| :-- | :-- |
+| City | Exact building outlines or simple boxes, rooftop detail, aircraft warning lights, share of lit windows, window brightness, save image, return to the start view |
+| Bloom | On/off, threshold, intensity, blur iterations, glow radius |
+| Color Grading | On/off, exposure, contrast, saturation, temperature, cool shadows / warm lights, vignette |
+| Fog | On/off, linear or height-based, sky-matched or gray, density, depth buffer view |
+| Depth of Field | On/off, focus distance, focus range, maximum blur |
+| Weather | Rain, snow, their intensity, fireworks, single firework launch, pause, reset |
+| Water | Reflections, textures, normal maps, pause and reset scrolling |
+| Camera Path | Add a point at the camera, play/pause, clear, loop, speed |
+| Debug | Instanced rendering, benchmark, particle count |
+
+After typing in a number box, click the viewport again to move.
+
+## Features
+
+### City (Anthony)
+
+- **Real buildings.** 44,040 Manhattan buildings from the NYC Open Data building footprints dataset. `tools/bake_footprints.py` downloads, filters and converts them into `resources/city/manhattan.bin`; all geometry is built in C++ at startup.
+- **Exact outlines.** Each footprint is pushed up to its roof height, with courtyards kept as holes (`src/city/buildingmesh.*`, `triangulate.*`). A fitted box per building is available as a cheaper alternative (`citybox.*`) and is used for the water reflection.
+- **Rooftops.** The data has one height per building, so roofs would all be flat. `src/city/rooftop.*` adds made-up detail: stepped-back upper tiers and masts on towers, machinery rooms on everything else. Each piece is a box made by the same code as the buildings, placed only where it fits inside the real outline.
+- **Aircraft warning lights.** Some buildings over 150 m get red lights that blink out of step with each other. They are drawn as points that never shrink below a few pixels, so they stay visible from across the river, and are bright enough to glow through the bloom pass (`src/city/beaconlights.*`).
+- **Procedural facades.** `city.frag` draws a grid of windows on every wall with no textures. Each building gets its own wall color, window size, share of lit rooms and mix of warm and cool light. Far away, where windows are smaller than a pixel, the shader switches to the average color of the facade so the skyline does not flicker.
+- **Night lighting.** Walls are lit by moonlight, sky ambient light and a warm glow near street level.
+- **Sky.** A gradient from zenith to horizon with a warm city glow and procedural stars (`src/sky/`, `sky.frag`).
+- **Roads.** 11,383 street segments (1,012 km) from the NYC street centerline dataset, baked by `tools/bake_roads.py`. Each road is a ribbon laid on the terrain, with a round patch at intersections (`src/roads/`). `road.frag` draws asphalt, dashed white lane lines, a double yellow center line on two-way streets and crosswalks. Bridges and tunnels are left out, and elevated highways sit at ground level.
+
+### Post-processing (Anthony)
+
+The scene renders into a 16-bit floating point target, so lights can be brighter than 1. Passes then run in this order:
+
+1. **Bloom**: bright pass, repeated two-direction Gaussian blur whose reach grows with each iteration so window light spills onto nearby walls, combine.
+2. **Fog and depth of field** (Vrishank's pass).
+3. **Tonemap**: exponential, brings HDR color into display range.
+4. **Color grading**: exposure, temperature, a split tone that cools shadows and warms lights, contrast, saturation, vignette. On by default with a night look.
+
+### Atmosphere and camera (Vrishank)
+
+- **Depth view.** Shows the linearized depth buffer.
+- **Fog.** Height fog that is thickest at water level and thins going up, integrated along each view ray. It takes the color of the sky behind each pixel, so distant buildings fade into the sky with no visible band. Bright windows cut through the haze more than dark walls. A simple linear mode and a fixed gray color are also available.
+- **Depth of field.** Blur grows with distance from the focus distance, up to a maximum radius.
+- **Camera paths.** Points dropped at the camera position are joined with a Catmull-Rom curve. Playback moves at constant speed along the curve and turns the camera smoothly towards the direction of travel (`src/camera/camerapath.h`).
+
+### Terrain, water and weather (Luke)
+
+- **Terrain.** A 521 x 321 height grid at 50 m spacing, drawn as 1 km chunks with frustum culling and three levels of detail (50, 100 and 200 m). The ground uses tiled pavement with albedo and normal maps, and grass in parks.
+- **Trees.** One low-poly tree mesh, instanced across park areas. Placement is procedural.
+- **Water.** Drawn only where a mask made from NYC hydrography data says there is water. Two scrolling color layers and two scrolling normal map layers give it motion.
+- **Reflections.** The city is rendered mirrored into a 1024 x 512 HDR target, then distorted by the water normals and weighted by a Fresnel term. The reflection uses the box version of the buildings and does not include particles, terrain, trees or sky.
+- **Rain and snow.** Generated on the GPU in a world-anchored grid around the camera: no CPU particle records, no sorting, no per-frame uploads. Up to 54,336 instanced particles per effect.
+- **Fireworks.** CPU particles launched from rooftops spread across the city, one site per 750 m cell, capped at 1,500 particles.
+- **Instancing.** Repeated primitives are drawn with instanced draw calls; the Debug section can turn this off and run a benchmark to compare.
+
+## World space
+
+Meters. `+x` is uptown along the avenues, `+y` is up, `+z` is crosstown towards the East River. The origin is the Empire State Building at sea level. The start camera sits across the river at positive `z`, looking towards `-z`.
+
+## Code layout
+
+| Path | Contents |
+| :-- | :-- |
+| `src/realtime*.cpp` | The OpenGL widget: frame loop, scene setup, input, sidebar actions, image capture |
+| `src/mainwindow.*`, `src/settings.h` | Sidebar and the values it edits |
+| `src/city/` | Building data, box and outline meshes, triangulation, rooftop detail, warning lights |
+| `src/roads/` | Road data and mesh |
+| `src/sky/` | Sky |
+| `src/postprocess/` | Pass pipeline, bloom, atmosphere, tonemap, color grading |
+| `src/terrain/` | Terrain, water mask, reflection target |
+| `src/particles/` | Fireworks, rain, snow |
+| `src/rendering/` | Instanced primitives, textures, benchmark |
+| `src/camera/` | Camera and camera path |
+| `resources/shaders/` | All GLSL |
+| `resources/city/` | Baked buildings, roads, elevation, land cover, water mask |
+| `tools/` | Python scripts that produce the files in `resources/city/` |
+
+### Adding a post-processing pass
+
+Call `PostProcessor::addPass(fragPath, runCount, setUniforms)` in `Realtime::initializeGL`; see `src/postprocess/bloom.cpp`. Passes run in the order they are added, and a run count of 0 skips the pass. Every pass uses `fullscreen.vert` and can read:
 
 | Sampler | Contents |
 | :-- | :-- |
 | `image` | Output of the previous pass |
 | `scene` | The untouched scene render |
-| `depth` | Scene depth buffer, raw `[0, 1]` in `.r` (linearize it with the near and far planes) |
+| `depth` | Scene depth buffer, raw `[0, 1]` in `.r` |
+| `held` | The image that entered the most recent pass added with `holdsInput = true` |
 
-New shader files must also be listed under `qt6_add_resources` in `CMakeLists.txt`.
+Passes before the tonemap see unclamped HDR color. New shader files must also be listed under `qt6_add_resources` in `CMakeLists.txt`.
 
-### HDR color
+## Regenerating the data
 
-The scene and scratch targets are `RGBA16F` and the scene shader does not clamp. Anything meant to glow should write values above 1. Color is only clamped when it reaches the screen, or by the color grading pass if it is on.
+Not needed to build or run. Each script downloads from a public source, converts to the project's world space and writes into `resources/city/`. Reconfigure CMake and rebuild afterwards, since the files are embedded in the executable.
 
-### Meshes
+| Script | Output | Source | Needs |
+| :-- | :-- | :-- | :-- |
+| `tools/bake_footprints.py` | `manhattan.bin`, `manhattan.json` | NYC Open Data, Building Footprints (`5zhs-2jue`) | Python standard library |
+| `tools/bake_roads.py` | `roads.bin`, `roads.json` | NYC Open Data, Centerline (`inkn-q76z`) | Python standard library |
+| `tools/bake_water_mask.py` | `water_mask.png` | NYC hydrography | `pillow` |
+| `tools/bake_terrain.py --download-dem` | `elevation.bin` | USGS 3DEP elevation | `numpy`, `scipy`, `pillow`, `rasterio` |
 
-`Mesh::setData(data, layout)` takes interleaved floats and the float count of each attribute in location order. The default `{3, 3}` is position and normal. `Mesh::vao()` and `Mesh::numVertices()` are exposed for adding per-instance attributes and instanced draw calls.
+The `.json` file next to each `.bin` records what was baked: counts, filters and the date.
 
-### Known limitation
+## Tests
 
-The bloom combine step adds glow onto `scene`, so a pass placed before bloom is overwritten. Bloom has to stay first until that is changed.
-
-## Project 6 integration (updated Manhattan base)
-
-Startup is the new Manhattan view, with the original city meshes, window shader,
-procedural sky, camera, bloom, exponential tone map and color grading. The
-Project 6 surface and particle renderers draw into the same HDR framebuffer.
-Water uses a geographic shoreline mask, dual-layer scrolling color textures and
-animated normal maps. Textures and normal maps are bundled Qt resources.
-The original city meshes remain batched; the independent primitive renderer
-retains instanced draws for repeated untextured primitives in JSON test scenes.
-The city is not converted into instances. Textured/mirrored primitives are drawn
-individually. Original Project 6 texture/normal mapping is cube-only.
-
-### Controls (click viewport for keyboard focus)
-- WASD, Space, Ctrl, mouse drag: move and look. Shift: 4x speed.
-- C / Return to Manhattan button: reset Manhattan view and effects.
-- I: toggle primitive instancing; B: benchmark whole rendered frame (not city-only).
-- T: color texture, M: normal map, P: pause scrolling, R: reset scrolling time.
-- F: single firework, G: automatic fireworks, Y: rain, N: snow.
-- 1-4: rain 0/10/50/100%; 5-8: snow 0/10/50/100% (enable emitters first).
-- H: pause particles, J: reset particles and snow accumulation, K: hide/show, L: CPU particle count.
-- V: toggle planar water reflections.
-
-Manhattan rain and snow are generated on the GPU across world-space cells.
-Depth testing provides visual occlusion, but particles do not collide with
-individual roofs. Fireworks launch from staggered rooftop sites across the city.
-Effects start off.
-
-### Build and verification
-Open this project's CMakeLists.txt in Qt Creator, configure a fresh Qt 6 build
-and run. Existing Qt/GLEW/GLM dependencies are retained. CPU particle tests:
-`ctest --test-dir <build-dir> --output-on-failure` after building.
-Development test assets remain in `scenefiles/`, including the `instancing`,
-`scrolling`, `normal_mapping`, and `particles` folders; they are no longer
-selectable through the removed test-scene button.
-CPU particle tests passed in the integration environment. Full application
-configuration was blocked by missing Qt 6 SDK, so GPU output is not verified.
-
-## City weather and geographic water update
-
-Manhattan snow (N, 5–8 for intensity) is generated analytically in GLSL 330. Two instanced draws use stable world-grid seeds: 5,184 nearby slots and 49,152 city slots. The city layer fades by distance and rejects off-screen particles in the vertex shader. Far flakes are deliberately oversized for visibility; no distant haze or rooftop collision is implemented. Nearby weather tiles are selected around the camera but their horizontal positions remain world anchored. City snow requires no CPU particle records, sorting or per-frame instance uploads. Rain now uses the same GPU world-grid renderer with independent seeds, intensity, faster descent and velocity-oriented streaks. Both CPU precipitation rates are zero in Manhattan mode; fireworks retain the 1,500 CPU particle cap. Each enabled weather effect submits 54,336 GPU slots at maximum density. The original JSON test scenes retain their CPU particle behavior. H pauses and J resets the weather clock. L prints CPU count only. Actual GPU performance needs profiling on the target machine.
-
-Water uses a geographic raster mask rather than an unbounded surface. The mask is **not included** because the data service was unreachable in the build environment. Without it, land is rendered and the water surface is skipped. Generate the mask from the official NYC hydrography service before building:
+The CPU particle system has a standalone test:
 
 ```
-py -m pip install pillow
-py tools/bake_water_mask.py
+ctest --test-dir build --output-on-failure
 ```
 
-On macOS/Linux, use `python3` in place of `py`. Reconfigure CMake and rebuild so `resources/city/water_mask.png` is embedded. Alternatively copy that file beside the running executable (no rebuild for mask updates). The baker can use a downloaded WGS84 water-only GeoJSON FeatureCollection via `--geojson path/to/water.geojson`. It shares `bake_footprints.to_world`, preserves polygon holes, and creates a roughly 3.2 m/pixel mask. NYC dataset coverage, particularly the New Jersey boundary, needs visual verification; the city renderer contains only Manhattan buildings. The ground now uses the terrain elevation mesh described below. The mask projection is fixed to the plane extents x=[-8000,18000], z=[-8000,8000]. Do not change these without updating both the baker and shader. No invented shoreline is bundled.
+## Known limitations
 
-Validation: existing standalone CPU particle tests passed; Python syntax and synthetic polygon/hole rasterization passed. Full Qt/OpenGL build, shader compilation, actual hydrography download, and GPU frame timing were not verified in this environment.
-
-Python is only needed by the person who generates the water mask once; commit resources/city/water_mask.png and everyone else can build/run without Python.
-
-### Citywide fireworks
-In Manhattan mode, G toggles staggered automatic launches; F requests one launch (subject to the same cooldown and budget). One validated building rooftop per occupied 750 m grid cell is selected from the existing Manhattan dataset, preferring the highest roof. Sites are shuffled and cycled without immediate repetition. Launches are separated by 0.8–1.8 simulation seconds, at most six active rocket/burst lifetimes, 250 sparks each, and 1,500 total CPU particles. H pauses and J resets the scheduler. No water-mask asset is required for site selection. Test-scene fireworks retain the original emitter and timing. No rooftop collision simulation or GPU profiling is included.
-
-## Terrain and geographic details
-
-The application now loads a 521 × 321 world-aligned height grid (50 m sample spacing) and a land-cover atlas. The included grid is an inverse-distance interpolation of NYC building-footprint ground elevations, not a downloaded USGS DEM. Coverage outside the footprint data tapers to zero. Heights are in the same world coordinate frame as the building bake. Existing absolute roof heights and rooftop firework locations are preserved; walls already extend to sea level, so terrain intersects them as foundations. Ground elevations may differ locally from the terrain grid.
-
-Copy your existing `resources/city/water_mask.png` into this project before running CMake. The archive does not contain the mask that you generated on your computer. If needed, copy it next to the executable or rerun `py tools/bake_water_mask.py`. No Python is required for the included terrain assets.
-
-### Optional geographic upgrade
-
-The bundled elevation grid is sufficient to run the project. For real USGS 3DEP bare-earth elevation, install dependencies once and run from the project root (Windows):
-
-```cmd
-py -m pip install numpy scipy pillow rasterio
-py tools/bake_terrain.py --download-dem
-```
-
-The USGS download was successful on the developer's Windows machine (521 × 321 samples, approximately 0.05–131.59 m). Preserve the generated `resources/city/elevation.bin` when applying source patches. On macOS/Linux use `python3` instead of `py`. For a local georeferenced DEM:
-
-```cmd
-py tools/bake_terrain.py --dem path/to/elevation.tif
-```
-
-DEM values must be in meters. The vertical datum may need calibration using `--vertical-offset METERS`. USGS source: https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer. Reconfigure CMake and rebuild after baking. Commit generated assets if appropriate so other team members do not need Python.
-
-
-
-### Rendering features
-
-- Terrain: static 1 km chunks, frustum culling and 50/100/200 m mesh LOD with matching chunk borders. Coastal chunks use full resolution. Shoreline elevations are smoothed near water, an opaque backing plane covers gaps, and land/water shaders use consistent mask sampling. Camera clearance is 5 m and the near plane is 1 m.
-- Ground: world-space tiled concrete pavement with albedo and normal mapping, retaining grass in park regions. Geographic road shading and the procedural street grid are disabled.
-- Vegetation: one low-poly tree mesh, instanced in park regions; placement is procedural and does not represent individual real trees.
-- Reflection: 1024 × 512 HDR planar reflection of batched box buildings, distorted with water normals and Fresnel weighting. **V** toggles reflections for performance comparisons. The mirrored pass reverses face winding and clips below-water geometry. Reflection does not include particles, terrain, trees, sky or exact footprint meshes.
-- Snow cover: gradually increases while snow is enabled and melts when off; applies to roofs, terrain and tree upper faces. **N** toggles snow, **5–8** controls intensity, **J** resets particles and snow accumulation. GPU rain/snow use a terrain height texture for their lower boundary, not roof collision.
-
-
-
-
+- Rain and snow are stopped by the terrain height, not by individual roofs.
+- Water reflections show box buildings only.
+- Roads: no bridges or tunnels, and elevated highways are drawn at ground level.
+- The frame rate readout is capped by the display refresh rate; use the benchmark for real timings.
+- JSON test scenes in `scenefiles/` are kept for development but cannot be loaded from the interface.

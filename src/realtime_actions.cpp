@@ -33,7 +33,6 @@ void Realtime::launchFirework() {
 void Realtime::resetWeather() {
     if (!m_sceneLoaded) return;
     m_weatherTime = 0.f;
-    m_snowCover = 0.f;
     m_particles.reset(m_renderData.particleConfig);
     applySettings();
     update();

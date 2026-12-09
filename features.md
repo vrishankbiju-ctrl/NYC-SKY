@@ -21,6 +21,9 @@
 - [x] Pass order: passes added before bloom are kept (see note below)
 - [x] GUI: exact outlines, lit windows, window brightness, bloom and grading controls
 - [x] Roads: 11,383 Manhattan street segments baked from NYC Open Data (`tools/bake_roads.py`, `resources/city/roads.bin`), asphalt, lane markings and crosswalks (`src/roads/`, `resources/shaders/road.*`)
+- [x] Rooftop detail: stepped-back tiers and masts on towers, machinery rooms on other buildings (`src/city/rooftop.*`)
+- [x] Red aircraft warning lights on tall buildings, blinking, glow through bloom (`src/city/beaconlights.*`, `resources/shaders/beacon.*`)
+- [x] Default look: fog on, stronger bloom, night color grade
 - [ ] Empire State Building model from primitives: tiers, spire, spire lights
 - [x] Night color grade: cool shadows, warm lights, vignette, on by default (`resources/shaders/color_grade.frag`)
 - [x] Frame rate readout in the sidebar
@@ -55,7 +58,7 @@
 - [ ] Water shading: reflected city glow
 - [ ] Something drawn with instancing (buildings are unique meshes now: street lamps, far-field filler, or particles)
 - [ ] Particles in the scene
-- [ ] Performance check with everything on
+- [x] Performance check with everything on
 
 ## Everyone
 

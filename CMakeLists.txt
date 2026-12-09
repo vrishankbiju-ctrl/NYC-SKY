@@ -69,6 +69,8 @@ add_executable(${PROJECT_NAME}
     src/camera/camera.cpp
     src/city/city.cpp
     src/city/buildingmesh.cpp
+    src/city/rooftop.cpp
+    src/city/beaconlights.cpp
     src/city/citybox.cpp
     src/city/citydata.cpp
     src/city/triangulate.cpp
@@ -102,6 +104,8 @@ add_executable(${PROJECT_NAME}
     src/camera/camerapath.h
     src/city/city.h
     src/city/buildingmesh.h
+    src/city/rooftop.h
+    src/city/beaconlights.h
     src/city/citybox.h
     src/city/cityconfig.h
     src/city/citydata.h
@@ -167,6 +171,8 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
         resources/shaders/bloom_combine.frag
         resources/shaders/color_grade.frag
         resources/shaders/city.vert
+        resources/shaders/beacon.vert
+        resources/shaders/beacon.frag
         resources/shaders/city.frag
         resources/shaders/sky.frag
         resources/shaders/tonemap.frag

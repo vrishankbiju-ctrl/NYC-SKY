@@ -12,6 +12,7 @@
 #include "camera/camera.h"
 #include "camera/camerapath.h"
 #include "city/city.h"
+#include "city/beaconlights.h"
 #include "roads/roads.h"
 #include "terrain/Terrain.h"
 #include "sky/sky.h"
@@ -96,9 +97,10 @@ private:
     float m_framesPerSecond = 0.f;
     void applySettings();
     City m_city;
+    BeaconLights m_beaconLights;
+    float m_sceneTime = 0.f; // seconds since the program started
     Terrain m_terrain;
     Roads m_roads;
-    float m_snowCover=0.f;
     bool m_reflectionsEnabled=true;
     Sky m_sky;
     Shader m_cityShader;

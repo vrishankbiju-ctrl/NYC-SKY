@@ -22,7 +22,7 @@ bool City::load(const string &path) {
         vector<float> data;
         data.reserve(m_boxes.size() * facesPerBox * verticesPerFace * FLOATS_PER_VERTEX);
         for (const CityBox &box : m_boxes) appendBox(data, box);
-        m_boxMesh.setData(data, VERTEX_LAYOUT);
+        m_boxMesh.setData(data, FLOATS_PER_ATTRIBUTE);
     }
 
     {
@@ -34,16 +34,29 @@ bool City::load(const string &path) {
             if (kind == RoofKind::WithoutHoles) withoutHoles++;
             if (kind == RoofKind::Box) asBox++;
         }
-        m_outlineMesh.setData(data, VERTEX_LAYOUT);
+        m_outlineMesh.setData(data, FLOATS_PER_ATTRIBUTE);
 
         cout << "City: " << m_buildings.size() << " buildings, " << m_outlineMesh.numVertices() / 3
              << " triangles. Fallbacks: " << withoutHoles << " without courtyards, " << asBox
              << " as boxes." << endl;
     }
+
+    {
+        vector<float> data;
+        m_beacons.clear();
+        for (size_t i = 0; i < m_buildings.size(); i++) {
+            appendRooftop(data, m_beacons, m_buildings[i], m_boxes[i]);
+        }
+        m_rooftopMesh.setData(data, FLOATS_PER_ATTRIBUTE);
+
+        cout << "Rooftops: " << m_rooftopMesh.numVertices() / 3 << " triangles, " << m_beacons.size()
+             << " warning lights." << endl;
+    }
     return true;
 }
 
-void City::draw(bool exactOutlines) const {
+void City::draw(bool exactOutlines, bool rooftopDetail) const {
+    if (rooftopDetail) m_rooftopMesh.draw();
     if (exactOutlines) {
         m_outlineMesh.draw();
     } else {
@@ -54,4 +67,5 @@ void City::draw(bool exactOutlines) const {
 void City::destroy() {
     m_boxMesh.destroy();
     m_outlineMesh.destroy();
+    m_rooftopMesh.destroy();
 }

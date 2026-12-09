@@ -16,7 +16,7 @@ CityBox fitBox(const Building &building) {
 
     for (size_t i = 0; i < ring.size(); i++) {
         vec2 edge = ring[(i + 1) % ring.size()] - ring[i];
-        if (length(edge) < MIN_EDGE_LENGTH) continue;
+        if (length(edge) < SHORTEST_EDGE_KEPT) continue;
         vec2 axisU = normalize(edge);
         vec2 axisV = vec2(-axisU.y, axisU.x);
 

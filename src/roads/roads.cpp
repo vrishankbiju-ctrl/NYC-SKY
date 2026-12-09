@@ -18,7 +18,7 @@ bool Roads::load(const string &path, const GroundHeight &groundHeight) {
     return true;
 }
 
-void Roads::draw(const Camera &camera, float snowCover) const {
+void Roads::draw(const Camera &camera) const {
     if (m_roads.empty()) return;
 
     glEnable(GL_POLYGON_OFFSET_FILL);
@@ -28,7 +28,6 @@ void Roads::draw(const Camera &camera, float snowCover) const {
     m_shader.setMat4("view_matrix", camera.getViewMatrix());
     m_shader.setMat4("proj_matrix", camera.getProjMatrix());
     m_shader.setVec3("camera_pos", camera.getPos());
-    m_shader.setFloat("snow_cover", snowCover);
     m_mesh.draw();
     m_shader.unuse();
 

@@ -17,6 +17,8 @@ static void setBrightUniforms(const Shader &shader, int run) {
 static void setBlurUniforms(const Shader &shader, int run) {
     bool horizontal = run % 2 == 0;
     shader.setInt("horizontal", horizontal);
+    int iteration = run / 2;
+    shader.setFloat("spread", 1.f + iteration * settings.bloomRadius);
 }
 
 static void setCombineUniforms(const Shader &shader, int run) {

@@ -47,6 +47,7 @@ QFormLayout *MainWindow::makeBloomControls() {
     form->addRow("Threshold:", bloomThresholdBox);
     form->addRow("Intensity:", bloomIntensityBox);
     form->addRow("Blur Iterations:", bloomIterationsBox);
+    form->addRow("Glow Radius:", bindDouble(0, 4, 0.25, 2, settings.bloomRadius));
     return form;
 }
 
@@ -185,7 +186,12 @@ void MainWindow::initialize() {
     sidebarScroll->setFrameShape(QFrame::NoFrame);
     sidebarScroll->setMinimumWidth(270);
     hLayout->addWidget(sidebarScroll);
-    hLayout->addWidget(aspectRatioWidget, 1);
+    frameRateLabel = new QLabel("-- fps");
+    frameRateLabel->setAlignment(Qt::AlignCenter);
+    QVBoxLayout *viewLayout = new QVBoxLayout();
+    viewLayout->addWidget(frameRateLabel);
+    viewLayout->addWidget(aspectRatioWidget, 1);
+    hLayout->addLayout(viewLayout, 1);
     this->setLayout(hLayout);
 
     outlinesCheck = new QCheckBox("Exact building outlines");
@@ -200,7 +206,6 @@ void MainWindow::initialize() {
     saveImage = new QPushButton();
     saveImage->setText(QStringLiteral("Save Image"));
 
-    frameRateLabel = new QLabel("-- fps");
     frameRateTimer = new QTimer(this);
     connect(frameRateTimer, &QTimer::timeout, this, [this] {
         float framesPerSecond = realtime->framesPerSecond();
@@ -209,10 +214,11 @@ void MainWindow::initialize() {
                                     .arg(framesPerSecond > 0 ? 1000.f / framesPerSecond : 0.f, 0, 'f', 1));
     });
     frameRateTimer->start(500);
-    vLayout->addWidget(frameRateLabel);
 
     vLayout->addWidget(makeHeading("City"));
     vLayout->addWidget(outlinesCheck);
+    vLayout->addWidget(bindCheck("Rooftop detail", settings.rooftopDetail));
+    vLayout->addWidget(bindCheck("Aircraft warning lights", settings.warningLights));
     vLayout->addLayout(windowForm);
     vLayout->addWidget(saveImage);
     auto *cityView = new QPushButton("Return to Manhattan");

@@ -4,6 +4,7 @@ in vec2 uv;
 
 uniform sampler2D image;
 uniform bool horizontal;
+uniform float spread;
 
 out vec4 fragColor;
 
@@ -11,7 +12,7 @@ out vec4 fragColor;
 const float BLUR_WEIGHTS[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
 
 void main() {
-    vec2 pixelSize = 1.0 / vec2(textureSize(image, 0));
+    vec2 pixelSize = spread / vec2(textureSize(image, 0));
     vec2 tapOffset = horizontal ? vec2(pixelSize.x, 0.0) : vec2(0.0, pixelSize.y);
 
     vec3 color = texture(image, uv).rgb * BLUR_WEIGHTS[0];

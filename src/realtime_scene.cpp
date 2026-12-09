@@ -107,7 +107,6 @@ void Realtime::showCity() {
     m_camera.setData(cameraAcrossEastRiver());
     m_camera.setClipPlanes(NEAR_PLANE,FAR_PLANE);
     m_weatherTime=0.f;
-    m_snowCover=0.f;
     m_particles.reset(cfg);
     m_textureRenderer.resetTime(); m_showParticles = true;
     m_sceneLoaded = true; m_texturesDirty = m_instancesDirty = true;

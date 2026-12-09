@@ -10,7 +10,6 @@ out vec4 fragColor;
 
 uniform bool reflectionPass;
 uniform float lit_fraction;
-uniform float snow_cover;
 uniform float window_brightness;
 
 const vec3 TO_MOON = normalize(vec3(-0.35, 0.8, 0.5));
@@ -23,6 +22,9 @@ const vec3 WARM_LIGHT = vec3(1.0, 0.74, 0.42);
 const vec3 COOL_LIGHT = vec3(0.62, 0.72, 0.85);
 const vec3 DARK_GLASS = vec3(0.02, 0.026, 0.045);
 const vec3 ROOF_COLOR = vec3(0.16, 0.16, 0.17);
+const vec3 MACHINERY_COLOR = vec3(0.36, 0.35, 0.34);
+// glow of the streets and windows below, reaching the sides of masts and rooftop machinery
+const vec3 CITY_UPLIGHT = vec3(0.30, 0.22, 0.14);
 
 const float TOWER_MIN_FLOORS = 18.0;
 const float TOWER_FULL_FLOORS = 40.0;
@@ -57,7 +59,15 @@ void main() {
     vec3 lighting = nightLighting(normal);
 
     if (normal.y > 0.5) {
-        fragColor = vec4(mix(ROOF_COLOR,vec3(.72,.79,.86),snow_cover) * lighting, 1.0);
+        fragColor = vec4(ROOF_COLOR * lighting, 1.0);
+        return;
+    }
+
+    bool hasWindows = floor_count > 0.5;
+    if (!hasWindows) {
+        float shade = mix(0.75, 1.15, hash(seed * 17.3));
+        vec3 cityUplight = CITY_UPLIGHT * (1.0 - abs(normal.y));
+        fragColor = vec4(MACHINERY_COLOR * shade * (lighting + cityUplight), 1.0);
         return;
     }
 

@@ -34,7 +34,7 @@ static float wholeCellsAlong(float length, float cellSize) {
 static BuildingLook lookOf(const CityBox &box) {
     BuildingLook look;
     look.seed = seedFromBuildingId(box.buildingId);
-    look.floorCount = wholeCellsAlong(box.roofY, FLOOR_HEIGHT);
+    look.floorCount = box.hasWindows ? wholeCellsAlong(box.roofY, FLOOR_HEIGHT) : 0.f;
     return look;
 }
 
@@ -56,14 +56,15 @@ static void addQuad(vector<float> &data, FacadeVertex a, FacadeVertex b, FacadeV
 }
 
 static void addWall(vector<float> &data, vec2 from, vec2 to, float columnFrom, float columnTo,
-                    float roofY, BuildingLook look) {
+                    float baseY, float roofY, BuildingLook look) {
     vec2 edge = to - from;
     vec3 outward = normalize(vec3(edge.y, 0.f, -edge.x));
+    float floors = wholeCellsAlong(roofY - baseY, FLOOR_HEIGHT);
     addQuad(data,
-            {vec3(from.x, 0.f, from.y), vec2(columnFrom, 0.f)},
-            {vec3(to.x, 0.f, to.y), vec2(columnTo, 0.f)},
-            {vec3(to.x, roofY, to.y), vec2(columnTo, look.floorCount)},
-            {vec3(from.x, roofY, from.y), vec2(columnFrom, look.floorCount)},
+            {vec3(from.x, baseY, from.y), vec2(columnFrom, 0.f)},
+            {vec3(to.x, baseY, to.y), vec2(columnTo, 0.f)},
+            {vec3(to.x, roofY, to.y), vec2(columnTo, floors)},
+            {vec3(from.x, roofY, from.y), vec2(columnFrom, floors)},
             outward, look);
 }
 
@@ -89,8 +90,8 @@ void appendBox(vector<float> &data, const CityBox &box) {
     for (int i = 0; i < 4; i++) {
         vec2 from = corners[i];
         vec2 to = corners[(i + 1) % 4];
-        if (length(to - from) < MIN_EDGE_LENGTH) continue;
-        addWall(data, from, to, 0.f, wholeCellsAlong(length(to - from), WINDOW_SPACING), box.roofY, look);
+        if (length(to - from) < SHORTEST_EDGE_KEPT) continue;
+        addWall(data, from, to, 0.f, wholeCellsAlong(length(to - from), WINDOW_COLUMN_WIDTH), box.baseY, box.roofY, look);
     }
 
     addRoofTriangle(data, corners[0], corners[1], corners[2], box.roofY, look);
@@ -100,9 +101,9 @@ void appendBox(vector<float> &data, const CityBox &box) {
 static vector<vec2> withoutDegenerateEdges(const vector<vec2> &ring) {
     vector<vec2> cleaned;
     for (vec2 point : ring) {
-        if (cleaned.empty() || length(point - cleaned.back()) >= MIN_EDGE_LENGTH) cleaned.push_back(point);
+        if (cleaned.empty() || length(point - cleaned.back()) >= SHORTEST_EDGE_KEPT) cleaned.push_back(point);
     }
-    while (cleaned.size() > 1 && length(cleaned.front() - cleaned.back()) < MIN_EDGE_LENGTH) cleaned.pop_back();
+    while (cleaned.size() > 1 && length(cleaned.front() - cleaned.back()) < SHORTEST_EDGE_KEPT) cleaned.pop_back();
     return cleaned;
 }
 
@@ -110,7 +111,7 @@ static bool isSharpCorner(const vector<vec2> &ring, size_t index) {
     size_t count = ring.size();
     vec2 incoming = normalize(ring[index] - ring[(index + count - 1) % count]);
     vec2 outgoing = normalize(ring[(index + 1) % count] - ring[index]);
-    return dot(incoming, outgoing) < SHARP_CORNER_COSINE;
+    return dot(incoming, outgoing) < NEW_FACADE_CORNER_COSINE;
 }
 
 static void addWalls(vector<float> &data, const vector<vec2> &rawRing, float roofY, BuildingLook look) {
@@ -138,7 +139,7 @@ static void addWalls(vector<float> &data, const vector<vec2> &rawRing, float roo
             facadeEdges++;
         } while (edgesDone + facadeEdges < count && !isSharpCorner(ring, (facadeStart + facadeEdges) % count));
 
-        float columns = wholeCellsAlong(facadeLength, WINDOW_SPACING);
+        float columns = wholeCellsAlong(facadeLength, WINDOW_COLUMN_WIDTH);
         float walked = 0.f;
         for (size_t i = 0; i < facadeEdges; i++) {
             vec2 from = ring[(facadeStart + i) % count];
@@ -146,7 +147,7 @@ static void addWalls(vector<float> &data, const vector<vec2> &rawRing, float roo
             float columnFrom = walked / facadeLength * columns;
             walked += length(to - from);
             float columnTo = walked / facadeLength * columns;
-            addWall(data, from, to, columnFrom, columnTo, roofY, look);
+            addWall(data, from, to, columnFrom, columnTo, 0.f, roofY, look);
         }
 
         edgesDone += facadeEdges;
@@ -166,7 +167,7 @@ static float triangleArea(const vector<vec2> &triangles) {
 static vector<vec2> roofTriangles(const vector<vec2> &outline, const vector<vector<vec2>> &holes) {
     float expectedArea = signedArea(outline);
     for (const vector<vec2> &hole : holes) expectedArea += signedArea(hole);
-    float tolerance = ROOF_AREA_RELATIVE_TOLERANCE * expectedArea + ROOF_AREA_ABSOLUTE_TOLERANCE;
+    float tolerance = ROOF_AREA_TOLERANCE_FRACTION * expectedArea + ROOF_AREA_TOLERANCE_SQUARE_METERS;
 
     vector<vec2> triangles;
     if (!triangulate(outline, holes, triangles)) return {};

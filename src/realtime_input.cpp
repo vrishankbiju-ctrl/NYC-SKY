@@ -82,9 +82,10 @@ void Realtime::timerEvent(QTimerEvent *event) {
     int elapsedms   = m_elapsedTimer.elapsed();
     float deltaTime = elapsedms * 0.001f;
     m_elapsedTimer.restart();
+    m_sceneTime += deltaTime;
     if (m_sceneLoaded) {
         m_textureRenderer.update(deltaTime);
-        if (m_cityMode && !m_particles.paused()) { m_weatherTime += std::min(deltaTime,.1f); const auto& cfg=m_particles.config(); m_snowCover=std::clamp(m_snowCover+deltaTime*(cfg.snow?.025f*cfg.snowIntensity:-.004f),0.f,1.f); }
+        if (m_cityMode && !m_particles.paused()) { m_weatherTime += std::min(deltaTime,.1f); }
         m_particles.update(deltaTime);
     }
 

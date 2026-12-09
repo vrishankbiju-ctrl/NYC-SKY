@@ -12,6 +12,10 @@ struct CityBox {
     float yaw = 0.f;
     // world y of the roof in meters: ground elevation + roof height
     float roofY = 0.f;
+    // world y where the walls start: 0 for a building, the roof below for something standing on it
+    float baseY = 0.f;
+    // false for plain surfaces such as rooftop machinery
+    bool hasWindows = true;
 };
 
 // Tightest upright box around the building's outline.

@@ -3,13 +3,16 @@
 
 struct Settings {
     bool cityExactOutlines = true;
+    bool rooftopDetail = true;
+    bool warningLights = true;
     float windowLitFraction = 0.32f;
     float windowBrightness = 2.4f;
 
     bool bloom = true;
-    float bloomThreshold = 1.f;
-    float bloomIntensity = 0.6f;
-    int bloomBlurIterations = 5;
+    float bloomThreshold = 0.8f;
+    float bloomIntensity = 1.6f;
+    int bloomBlurIterations = 8;
+    float bloomRadius = 1.5f; // how much further each blur iteration reaches than the one before
 
     bool colorGrading = true;
     float gradeExposure = 1.1f;

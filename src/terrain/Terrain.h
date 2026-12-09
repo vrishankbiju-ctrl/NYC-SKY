@@ -9,7 +9,7 @@ class Terrain {
 public:
     bool init();
     void destroy();
-    void draw(const Camera& camera,float snow) const;
+    void draw(const Camera& camera) const;
     float height(float x,float z) const;
     float ground(float x,float z) const;
     GLuint heightTexture() const {return m_heightTex;}

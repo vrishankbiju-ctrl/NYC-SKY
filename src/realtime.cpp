@@ -30,7 +30,8 @@ Realtime::Realtime(QWidget *parent)
     m_keyMap[Qt::Key_Space]   = false;
     m_keyMap[Qt::Key_Shift] = false;
 
-    atmosphereSettings.fogDensity = 0.0003f;
+    atmosphereSettings.fogDensity = 0.0002f; // lighter than 0.0003 now that fog is on from the start, so the skyline stays readable
+    atmosphereSettings.fogEnabled = true;
     atmosphereSettings.focusDistance = 3300.f;
     atmosphereSettings.focusRange = 1500.f;
 
@@ -46,6 +47,7 @@ void Realtime::finish() {
     m_terrain.destroy();
     m_sky.destroy();
     m_city.destroy();
+    m_beaconLights.destroy();
     m_cityShader.destroy();
     m_particleRenderer.destroy();
     m_textureRenderer.destroy();
@@ -99,6 +101,7 @@ void Realtime::initializeGL() {
     m_sky.init();
     m_cityShader.load(":/resources/shaders/city.vert", ":/resources/shaders/city.frag");
     m_city.load(":/resources/city/manhattan.bin");
+    m_beaconLights.init(m_city.beacons());
     m_terrain.init();
     m_roads.load(":/resources/city/roads.bin", [this](float x, float z) { return m_terrain.ground(x, z); });
 
@@ -138,8 +141,7 @@ void Realtime::paintGL() {
         m_cityShader.setMat4("proj_matrix",m_camera.getProjMatrix());
         m_cityShader.setFloat("lit_fraction",settings.windowLitFraction);
         m_cityShader.setFloat("window_brightness",settings.windowBrightness);
-        m_cityShader.setFloat("snow_cover",m_snowCover);
-        glFrontFace(GL_CW); m_city.draw(false); glFrontFace(GL_CCW);
+        glFrontFace(GL_CW); m_city.draw(false, settings.rooftopDetail); glFrontFace(GL_CCW);
         m_cityShader.unuse(); m_terrain.endReflection();
     }
     m_postProcessor.beginScene();
@@ -147,8 +149,9 @@ void Realtime::paintGL() {
     if (m_cityMode) {
         m_sky.draw(m_camera);
         drawCity();
-        m_terrain.draw(m_camera,m_snowCover);
-        m_roads.draw(m_camera, m_snowCover);
+        m_terrain.draw(m_camera);
+        m_roads.draw(m_camera);
+        if (settings.warningLights) m_beaconLights.draw(m_camera, m_sceneTime, size().height() * m_devicePixelRatio);
     }
     m_phongShader.bind();
     m_phongShader.setFrame(m_camera, m_renderData, m_cityMode ? NEAR_PLANE : 0.1f, m_cityMode ? FAR_PLANE : 1000.f);
@@ -176,10 +179,9 @@ void Realtime::drawCity() {
     m_cityShader.setInt("reflectionPass",0);
     m_cityShader.setMat4("view_matrix", m_camera.getViewMatrix());
     m_cityShader.setMat4("proj_matrix", m_camera.getProjMatrix());
-    m_cityShader.setFloat("snow_cover",m_snowCover);
     m_cityShader.setFloat("lit_fraction", settings.windowLitFraction);
     m_cityShader.setFloat("window_brightness", settings.windowBrightness);
-    m_city.draw(settings.cityExactOutlines);
+    m_city.draw(settings.cityExactOutlines, settings.rooftopDetail);
     m_cityShader.unuse();
 }
 

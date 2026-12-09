@@ -9,12 +9,10 @@ flat in vec3 lane_info;
 
 out vec4 fragColor;
 
-uniform float snow_cover;
 
 const vec3 ASPHALT = vec3(0.075, 0.077, 0.082);
 const vec3 WHITE_PAINT = vec3(0.62, 0.62, 0.60);
 const vec3 YELLOW_PAINT = vec3(0.62, 0.45, 0.10);
-const vec3 SNOW = vec3(0.65, 0.72, 0.80);
 // matches the terrain's lighting of flat ground, so roads and pavement sit in the same light
 const float GROUND_LIGHTING = 0.736;
 
@@ -126,6 +124,5 @@ void main() {
         }
     }
 
-    color = mix(color, SNOW, clamp(snow_cover, 0.0, 1.0) * 0.75);
     fragColor = vec4(color * GROUND_LIGHTING, 1.0);
 }
