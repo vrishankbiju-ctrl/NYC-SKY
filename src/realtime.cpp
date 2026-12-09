@@ -168,6 +168,7 @@ void Realtime::paintGL() {
     atmosphereSettings.cameraPosition = m_camera.getPos();
     m_postProcessor.present(outputFbo);
     m_benchmark.endFrame(m_enableInstancing);
+    countFrame();
 }
 
 void Realtime::drawCity() {

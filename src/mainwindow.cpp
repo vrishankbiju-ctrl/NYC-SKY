@@ -64,6 +64,8 @@ QFormLayout *MainWindow::makeColorGradingControls() {
     form->addRow("Contrast:", contrastBox);
     form->addRow("Saturation:", saturationBox);
     form->addRow("Temperature:", temperatureBox);
+    form->addRow("Cool Shadows / Warm Lights:", bindDouble(0, 1, 0.1, 2, settings.gradeSplitTone));
+    form->addRow("Vignette:", bindDouble(0, 1, 0.05, 2, settings.gradeVignette));
     return form;
 }
 
@@ -197,6 +199,17 @@ void MainWindow::initialize() {
 
     saveImage = new QPushButton();
     saveImage->setText(QStringLiteral("Save Image"));
+
+    frameRateLabel = new QLabel("-- fps");
+    frameRateTimer = new QTimer(this);
+    connect(frameRateTimer, &QTimer::timeout, this, [this] {
+        float framesPerSecond = realtime->framesPerSecond();
+        frameRateLabel->setText(QString("%1 fps  (%2 ms per frame)")
+                                    .arg(framesPerSecond, 0, 'f', 0)
+                                    .arg(framesPerSecond > 0 ? 1000.f / framesPerSecond : 0.f, 0, 'f', 1));
+    });
+    frameRateTimer->start(500);
+    vLayout->addWidget(frameRateLabel);
 
     vLayout->addWidget(makeHeading("City"));
     vLayout->addWidget(outlinesCheck);

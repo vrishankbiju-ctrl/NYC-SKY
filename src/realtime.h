@@ -46,6 +46,7 @@ public:
     void addPathPoint();
     void clearPath();
     void togglePathPlayback();
+    float framesPerSecond() const { return m_framesPerSecond; }
 
 public slots:
     void tick(QTimerEvent* event);                      // Called once per tick of m_timer
@@ -89,6 +90,10 @@ private:
     PostProcessor m_postProcessor;
 
     void drawCity();
+    void countFrame();
+    QElapsedTimer m_frameCountTimer;
+    int m_framesCounted = 0;
+    float m_framesPerSecond = 0.f;
     void applySettings();
     City m_city;
     Terrain m_terrain;

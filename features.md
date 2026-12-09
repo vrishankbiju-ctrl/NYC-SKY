@@ -22,7 +22,8 @@
 - [x] GUI: exact outlines, lit windows, window brightness, bloom and grading controls
 - [x] Roads: 11,383 Manhattan street segments baked from NYC Open Data (`tools/bake_roads.py`, `resources/city/roads.bin`), asphalt, lane markings and crosswalks (`src/roads/`, `resources/shaders/road.*`)
 - [ ] Empire State Building model from primitives: tiers, spire, spire lights
-- [ ] Night color grade (after fog and water exist)
+- [x] Night color grade: cool shadows, warm lights, vignette, on by default (`resources/shaders/color_grade.frag`)
+- [x] Frame rate readout in the sidebar
 - [ ] README and final feature write-up
 
 ## Vrishank: atmosphere and the flythrough

@@ -11,6 +11,8 @@ static void setGradingUniforms(const Shader &shader, int run) {
     shader.setFloat("contrast", settings.gradeContrast);
     shader.setFloat("saturation", settings.gradeSaturation);
     shader.setFloat("temperature", settings.gradeTemperature);
+    shader.setFloat("splitTone", settings.gradeSplitTone);
+    shader.setFloat("vignette", settings.gradeVignette);
 }
 
 void addColorGradingPass(PostProcessor &postProcessor) {

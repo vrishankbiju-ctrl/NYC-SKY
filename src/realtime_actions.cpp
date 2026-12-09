@@ -81,3 +81,14 @@ void Realtime::togglePathPlayback() {
     if (m_pathPlaying && m_pathDistance >= m_cameraPath.totalLength()) m_pathDistance = 0.f;
     cout << "Camera path " << (m_pathPlaying ? "playing" : "paused") << endl;
 }
+
+void Realtime::countFrame() {
+    const int updateIntervalMs = 500;
+    if (!m_frameCountTimer.isValid()) m_frameCountTimer.start();
+    m_framesCounted++;
+    qint64 elapsedMs = m_frameCountTimer.elapsed();
+    if (elapsedMs < updateIntervalMs) return;
+    m_framesPerSecond = m_framesCounted * 1000.f / elapsedMs;
+    m_framesCounted = 0;
+    m_frameCountTimer.restart();
+}

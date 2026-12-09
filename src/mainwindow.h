@@ -6,6 +6,8 @@
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QPushButton>
+#include <QLabel>
+#include <QTimer>
 #include <functional>
 #include "realtime.h"
 #include "utils/aspectratiowidget/aspectratiowidget.hpp"
@@ -43,6 +45,8 @@ private:
     QDoubleSpinBox *litFractionBox;
     QDoubleSpinBox *windowBrightnessBox;
     QPushButton *saveImage;
+    QLabel *frameRateLabel;
+    QTimer *frameRateTimer;
 
     QCheckBox *bloomCheck;
     QDoubleSpinBox *bloomThresholdBox;
