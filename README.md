@@ -31,3 +31,13 @@ Data sources: Building footprints and streets come from NYC Open Data, the water
 Known Limitations: N/A
 
 Known Collaborators: Vrishank, Anthony, Lukas
+
+
+Some features we implemented: 
+
+
+Image: Videos were too long and wont upload to git but our demo video shows everything. 
+<img width="1194" height="879" alt="Screenshot 2026-12-09 at 8 18 56 PM" src="https://github.com/user-attachments/assets/5ac4a97b-0fd4-4632-ad44-8a6a33a7f6d1" />
+
+
+
