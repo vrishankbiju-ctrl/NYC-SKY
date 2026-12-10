@@ -18,7 +18,7 @@ The scene renders in HDR, so lights can be brighter than white. After that it go
 
 Atmosphere and camera:
 
-The fog is thickest down by the water and thins out as you go up, and faraway buildings fade into the color of the sky. Depth of field blurs whatever's out of focus, and there's a depth view that shows the depth buffer in black and white. For camera paths, you drop points as you fly around and the camera follows a smooth curve through them. There's also a demo route that plays at the start and shows off each feature as it flies through the city.
+The fog is thickest down by the water and thins out as you go up, and faraway buildings fade into the color of the sky. Depth of field blurs whatever's out of focus, and there's a depth view that shows the depth buffer in black and white. For camera paths, you drop points as you fly around and the camera follows a smooth curve through them. 
 
 Terrain, water and weather:
 
